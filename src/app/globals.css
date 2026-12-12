@@ -127,3 +127,5 @@ button:disabled{opacity:.6}
 .codebar{display:flex;align-items:center;gap:2px}
 .gear{min-height:40px;width:40px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center;opacity:.7}
 .gear.on{color:var(--wine);opacity:1}
+.bal .clock{display:block;min-height:0;padding-bottom:6px;font-size:13px;opacity:.95}
+.bal .clock b{font-size:15px}

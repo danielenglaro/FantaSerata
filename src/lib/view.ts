@@ -27,6 +27,7 @@ import {
   visibleBets,
 } from "./engine";
 import { adminId, newMarketsClosed } from "./settings";
+import { betsCloseAt } from "./deadline";
 
 export interface MarketView extends Market {
   /** Quote attuali (calcolate con tutte le puntate) */
@@ -52,6 +53,8 @@ export interface GameView {
   isAdmin: boolean;
   /** L'organizzatore ha chiuso la creazione di nuovi mercati */
   newMarketsClosed: boolean;
+  /** Orario (ms) di chiusura delle puntate per tutta la partita, se c'è */
+  betsCloseAt?: number;
   /** Ora del server (ms), per i conti alla rovescia sul telefono */
   now: number;
 }
@@ -77,6 +80,7 @@ export function viewFor(state: GameState, me: PlayerId, now: number): GameView {
     area,
     isAdmin: adminId(s) === me,
     newMarketsClosed: newMarketsClosed(s),
+    betsCloseAt: betsCloseAt(s),
     now,
   };
 }

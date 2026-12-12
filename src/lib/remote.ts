@@ -5,7 +5,8 @@
  */
 import { Action, GameError, GameState, applyAction, newId } from "./engine";
 import { addSerataPack, openLive } from "./serata-pack";
-import { EditMarket, editMarket } from "./edit";
+import { EditMarket, assertCanManage, editMarket } from "./edit";
+import { SetBetsDeadline, applyDeadline, setBetsDeadline } from "./deadline";
 import { RaiseStartingBalance, raiseStartingBalance } from "./chips";
 import { SetHiddenBets, SetNewMarketsClosed, newMarketsClosed, setHiddenBets, setNewMarketsClosed } from "./settings";
 
@@ -16,7 +17,8 @@ export type RemoteAction =
   | EditMarket
   | RaiseStartingBalance
   | SetHiddenBets
-  | SetNewMarketsClosed;
+  | SetNewMarketsClosed
+  | SetBetsDeadline;
 
 const BY_PLAYER_ID = new Set(["placeBet", "cancelBet"]);
 const BY = new Set([
@@ -25,8 +27,8 @@ const BY = new Set([
   "raiseStartingBalance",
   "setHiddenBets",
   "setNewMarketsClosed",
+  "setBetsDeadline",
   "deleteMarket",
-  "lockMarket",
   "bumpCounter",
   "proposeResult",
   "approveResult",
@@ -47,15 +49,24 @@ export function sanitizeAction(raw: unknown, me: string): RemoteAction {
   }
   if (BY.has(type)) {
     const out = { ...a, by: me, at: 0 } as Record<string, unknown>;
-    if (type === "createMarket" && !out.marketId) out.marketId = newId("m_");
+    if (type === "createMarket") {
+      if (!out.marketId) out.marketId = newId("m_");
+      delete out.tag; // il tag "Live" lo mettono solo i mercati live dell'app
+    }
     return out as unknown as Action;
   }
   throw new GameError("Azione non permessa");
 }
 
 export function applyRemoteAction(state: GameState, action: RemoteAction, me: string, at: number): GameState {
+  return applyDeadline(applyRaw(state, action, me, at));
+}
+
+function applyRaw(state: GameState, action: RemoteAction, me: string, at: number): GameState {
   if ((action.type === "createMarket" || action.type === "loadPack") && newMarketsClosed(state))
     throw new GameError("La creazione di nuovi mercati è chiusa");
+  if (action.type === "setBetsDeadline") return setBetsDeadline(state, { ...action, at, by: me });
+  if (action.type === "deleteMarket") assertCanManage(state, action.marketId, me, "cancellare");
   if (action.type === "setNewMarketsClosed") return setNewMarketsClosed(state, { ...action, at, by: me });
   if (action.type === "loadPack") return addSerataPack(state, at);
   if (action.type === "openLive") {

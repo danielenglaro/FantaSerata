@@ -27,6 +27,14 @@ const STATUS: Record<Market["status"], string> = {
   void: "Annullato",
 };
 
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+function countdown(ms: number) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+}
+
 /** Sta scrivendo in un campo? Allora non ridisegno con i dati del polling. */
 function typing() {
   const el = document.activeElement as HTMLInputElement | null;
@@ -47,6 +55,8 @@ export default function Game({ code }: { code: string }) {
   const [whoKey, setWhoKey] = useState(0);
   const [raiseVal, setRaiseVal] = useState("");
   const [raiseAsk, setRaiseAsk] = useState(false);
+  const [deadlineVal, setDeadlineVal] = useState("");
+  const [closeAsk, setCloseAsk] = useState(false);
   const [editing, setEditing] = useState<{ id: string; title: string; options: string; line: string } | null>(null);
   const [, tick] = useState(0);
 
@@ -224,16 +234,17 @@ export default function Game({ code }: { code: string }) {
     const mineByO: Record<string, number> = {};
     myBets.forEach((b) => (mineByO[b.outcomeId] = (mineByO[b.outcomeId] || 0) + b.stake));
     let status = STATUS[m.status];
-    if (open && m.closesAt) {
+    if (open && m.closesAt && m.closesAt !== v.betsCloseAt) {
       const left = m.closesAt - now;
       status += left < 60_000 ? ` · chiude tra ${Math.max(0, Math.ceil(left / 1000))} s` : ` · chiude tra ${Math.ceil(left / 60000)} min`;
     }
     const sug = suggestedResult(m);
     const others = v.bets.filter((b) => b.marketId === m.id && b.playerId !== me);
-    const canDel = open && myBets.length === 0 && !m.othersHaveBet;
     const noBets = myBets.length === 0 && !m.othersHaveBet;
-    // Modifica: solo senza puntate, e solo chi l'ha scritto (quelli pronti dell'app: chiunque)
+    // Modifica e cancellazione: solo senza puntate, e solo chi l'ha scritto (quelli pronti dell'app: chiunque)
     const canEdit = !final && noBets && (m.createdBy === "system" || m.createdBy === me);
+    const canDel = open && canEdit;
+    const othersMarket = !final && noBets && m.createdBy !== "system" && m.createdBy !== me;
     const ed = editing?.id === m.id ? editing : null;
     const startEdit = () =>
       setEditing({ id: m.id, title: m.title, options: m.outcomes.map((o) => o.label).join("\n"), line: String(m.line ?? "") });
@@ -364,6 +375,9 @@ export default function Game({ code }: { code: string }) {
           <div className="mine note">Altri hanno puntato: si scopre chi e cosa a mercato deciso.</div>
         ) : null}
         {resultBox(m, final, open, sug)}
+        {othersMarket && (
+          <p className="note" style={{ marginTop: 8 }}>Mercato di {pname(m.createdBy)}: solo {pname(m.createdBy)} può modificarlo o cancellarlo.</p>
+        )}
         {!ed && (canEdit || canDel) && (
           <div className="btns" style={{ marginTop: 8 }}>
             {canEdit && <button style={{ minHeight: 36, fontSize: 14 }} onClick={startEdit}>Modifica</button>}
@@ -415,11 +429,6 @@ export default function Game({ code }: { code: string }) {
     }
     return (
       <div className="res">
-        {open && (
-          <div className="btns">
-            <button onClick={() => act({ type: "lockMarket", marketId: m.id })}>Chiudi le puntate</button>
-          </div>
-        )}
         <details>
           <summary>È successo? Proponi l&apos;esito</summary>
           <div className="btns">
@@ -505,11 +514,69 @@ export default function Game({ code }: { code: string }) {
             <li><b>Quote.</b> ×2.50 vuol dire che ogni fiche puntata ne rende 2,5 se vinci. Più gente punta su un esito, più la sua quota scende.</li>
             <li><b>Banco.</b> Mette {v.config.houseSeedPerOutcome} fiches su ogni esito, così anche chi va controcorrente da solo vince qualcosa.</li>
             <li><b>Limiti.</b> Massimo {v.config.maxStakePerMarket} fiches per mercato a testa: nessuno si gioca tutto in un colpo.</li>
-            <li><b>Chiusura.</b> Le puntate si chiudono a mano, a tempo, al primo conteggio di un over/under o quando qualcuno propone un esito.</li>
+            <li><b>Chiusura.</b> Le puntate si chiudono tutte insieme all'orario deciso dall'organizzatore (i live hanno il loro timer), al primo conteggio di un over/under o quando qualcuno propone un esito.</li>
             <li><b>Arbitri.</b> Un esito vale solo se lo confermano {v.config.quorum} giocatori diversi. In caso di dubbio: annulla e rimborsa.</li>
             {v.config.hiddenBets && <li><b>Puntate segrete.</b> Ognuno vede solo le sue finché il mercato non è deciso, poi si scopre tutto.</li>}
           </ul>
         </section>
+      </>
+    );
+  }
+
+  // ───────── Orario di chiusura delle puntate ─────────
+  function deadlineBox() {
+    const d = v.betsCloseAt;
+    const passed = d !== undefined && d <= now;
+    const val = deadlineVal || (d !== undefined && !passed ? hhmm(d) : "");
+    function toMs(hm: string): number | null {
+      const [h, mi] = hm.split(":").map(Number);
+      if (!Number.isFinite(h) || !Number.isFinite(mi)) return null;
+      const t = new Date();
+      t.setHours(h, mi, 0, 0);
+      let ms = t.getTime() + offset.current; // orologio del server
+      if (ms < now - 60_000) ms += 24 * 3600_000; // orario già passato oggi → domani
+      return ms;
+    }
+    return (
+      <>
+        <h3 style={{ margin: "16px 0 6px" }}>Chiusura delle puntate</h3>
+        {passed ? (
+          <p className="note">Puntate chiuse dalle {hhmm(d!)}. I mercati live si possono ancora aprire e puntare.</p>
+        ) : (
+          <>
+            <p className="note">
+              {d !== undefined ? <>Aperte fino alle <b>{hhmm(d)}</b>. </> : "Nessun orario: le puntate restano aperte. "}
+              All&apos;orario si chiudono tutti i mercati (tranne i live) e nessuno può più puntare. Tutti vedono il conto alla rovescia in alto.
+            </p>
+            <div className="codein">
+              <input type="time" value={val} onChange={(e) => setDeadlineVal(e.target.value)} aria-label="Orario di chiusura" />
+              <button
+                className="go"
+                style={{ width: "auto" }}
+                onClick={async () => {
+                  const ms = toMs(val);
+                  if (ms === null) return toast("Scegli un orario");
+                  if (await act({ type: "setBetsDeadline", closeAt: ms }, `Puntate aperte fino alle ${hhmm(ms)}`)) setDeadlineVal("");
+                }}
+              >
+                Salva
+              </button>
+            </div>
+            <div className="btns" style={{ marginTop: 8 }}>
+              {closeAsk ? (
+                <>
+                  <button className="go gold" onClick={async () => { setCloseAsk(false); await act({ type: "setBetsDeadline", closeAt: now }, "Puntate chiuse"); }}>Sì, chiudi tutto adesso</button>
+                  <button onClick={() => setCloseAsk(false)}>No</button>
+                </>
+              ) : (
+                <button className="danger" onClick={() => setCloseAsk(true)}>Chiudi adesso tutte le puntate</button>
+              )}
+              {d !== undefined && !closeAsk && (
+                <button onClick={() => act({ type: "setBetsDeadline", closeAt: null }, "Orario tolto")}>Togli l&apos;orario</button>
+              )}
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -551,6 +618,7 @@ export default function Game({ code }: { code: string }) {
             <span className="note">Nessuno può scriverne di nuovi (neanche tu, finché non la riapri). I mercati live restano apribili.</span>
           </span>
         </label>
+        {deadlineBox()}
         <h3 style={{ margin: "16px 0 6px" }}>Fiches</h3>
         <p className="note">
           Fiches iniziali: <b>{cur}</b> a testa · {live} mercati. Consiglio: circa 75 fiches per mercato → {tip}.
@@ -829,6 +897,15 @@ export default function Game({ code }: { code: string }) {
               )}
             </span>
           </div>
+          {v.betsCloseAt !== undefined && (
+            <div className="wrap clock">
+              {v.betsCloseAt > now ? (
+                <>Puntate aperte ancora <b>{countdown(v.betsCloseAt - now)}</b> · fino alle {hhmm(v.betsCloseAt)}</>
+              ) : (
+                <>Puntate chiuse{v.markets.some((m) => m.status === "open") ? " (tranne i live)" : ""}</>
+              )}
+            </div>
+          )}
         </div>
         <div className="wrap">
           {TABS.map(([k, l]) => (

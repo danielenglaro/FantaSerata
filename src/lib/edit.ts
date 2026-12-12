@@ -24,13 +24,19 @@ const fail = (msg: string): never => {
   throw new GameError(msg);
 };
 
+/** Modifica e cancellazione: solo senza puntate, e solo chi l'ha scritto (quelli pronti: chiunque). */
+export function assertCanManage(s: GameState, marketId: MarketId, by: PlayerId, verb: "modificare" | "cancellare" = "modificare") {
+  const m = s.markets.find((x) => x.id === marketId) ?? fail("Mercato sconosciuto");
+  if (m.status === "resolved" || m.status === "void") fail("Mercato già chiuso");
+  if (m.createdBy !== "system" && m.createdBy !== by) fail(`Solo chi ha scritto il mercato può ${verb.slice(0, -1)}lo`);
+  if (s.bets.some((b) => b.marketId === m.id)) fail(`Ci sono già puntate: il mercato non si può più ${verb}`);
+  return m;
+}
+
 export function editMarket(prev: GameState, a: EditMarket): GameState {
   const s: GameState = structuredClone(syncClock(prev, a.at));
   const who = s.players.find((p) => p.id === a.by) ?? fail("Giocatore sconosciuto");
-  const m = s.markets.find((x) => x.id === a.marketId) ?? fail("Mercato sconosciuto");
-  if (m.status === "resolved" || m.status === "void") fail("Mercato già chiuso");
-  if (m.createdBy !== "system" && m.createdBy !== a.by) fail("Solo chi ha scritto il mercato può modificarlo");
-  if (s.bets.some((b) => b.marketId === m.id)) fail("Ci sono già puntate: il mercato non si può più modificare");
+  const m = assertCanManage(s, a.marketId, a.by);
 
   const title = String(a.title ?? "").trim();
   if (!title) fail("Serve una domanda");

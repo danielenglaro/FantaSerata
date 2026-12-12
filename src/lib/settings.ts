@@ -44,6 +44,8 @@ export function setHiddenBets(prev: GameState, a: SetHiddenBets): GameState {
 export interface ExtraConfig {
   /** Nessuno può scrivere nuovi mercati (i live restano apribili) */
   newMarketsClosed?: boolean;
+  /** Orario (ms) dopo cui non si punta più (tranne i mercati live), vedi deadline.ts */
+  betsCloseAt?: number;
 }
 
 export function newMarketsClosed(s: GameState): boolean {
