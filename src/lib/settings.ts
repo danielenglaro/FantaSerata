@@ -39,3 +39,32 @@ export function setHiddenBets(prev: GameState, a: SetHiddenBets): GameState {
   s.version += 1;
   return s;
 }
+
+/** Impostazioni in più rispetto al motore, salvate dentro `config`. */
+export interface ExtraConfig {
+  /** Nessuno può scrivere nuovi mercati (i live restano apribili) */
+  newMarketsClosed?: boolean;
+}
+
+export function newMarketsClosed(s: GameState): boolean {
+  return (s.config as GameState["config"] & ExtraConfig).newMarketsClosed === true;
+}
+
+export interface SetNewMarketsClosed {
+  type: "setNewMarketsClosed";
+  at: number;
+  by: PlayerId;
+  closed: boolean;
+}
+
+export function setNewMarketsClosed(prev: GameState, a: SetNewMarketsClosed): GameState {
+  const name = assertAdmin(prev, a.by);
+  const closed = a.closed === true;
+  if (newMarketsClosed(prev) === closed)
+    throw new GameError(closed ? "La creazione di mercati è già chiusa" : "La creazione di mercati è già aperta");
+  const s: GameState = structuredClone(prev);
+  (s.config as GameState["config"] & ExtraConfig).newMarketsClosed = closed;
+  s.log.push({ at: a.at, text: closed ? `${name} chiude la creazione di nuovi mercati` : `${name} riapre la creazione di nuovi mercati` });
+  s.version += 1;
+  return s;
+}

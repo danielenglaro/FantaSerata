@@ -7,7 +7,7 @@ import { Action, GameError, GameState, applyAction, newId } from "./engine";
 import { addSerataPack, openLive } from "./serata-pack";
 import { EditMarket, editMarket } from "./edit";
 import { RaiseStartingBalance, raiseStartingBalance } from "./chips";
-import { SetHiddenBets, setHiddenBets } from "./settings";
+import { SetHiddenBets, SetNewMarketsClosed, newMarketsClosed, setHiddenBets, setNewMarketsClosed } from "./settings";
 
 export type RemoteAction =
   | Action
@@ -15,7 +15,8 @@ export type RemoteAction =
   | { type: "openLive"; index: number }
   | EditMarket
   | RaiseStartingBalance
-  | SetHiddenBets;
+  | SetHiddenBets
+  | SetNewMarketsClosed;
 
 const BY_PLAYER_ID = new Set(["placeBet", "cancelBet"]);
 const BY = new Set([
@@ -23,6 +24,7 @@ const BY = new Set([
   "editMarket",
   "raiseStartingBalance",
   "setHiddenBets",
+  "setNewMarketsClosed",
   "deleteMarket",
   "lockMarket",
   "bumpCounter",
@@ -52,6 +54,9 @@ export function sanitizeAction(raw: unknown, me: string): RemoteAction {
 }
 
 export function applyRemoteAction(state: GameState, action: RemoteAction, me: string, at: number): GameState {
+  if ((action.type === "createMarket" || action.type === "loadPack") && newMarketsClosed(state))
+    throw new GameError("La creazione di nuovi mercati è chiusa");
+  if (action.type === "setNewMarketsClosed") return setNewMarketsClosed(state, { ...action, at, by: me });
   if (action.type === "loadPack") return addSerataPack(state, at);
   if (action.type === "openLive") {
     try {

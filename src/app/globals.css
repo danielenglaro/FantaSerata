@@ -123,3 +123,4 @@ button:disabled{opacity:.6}
 .bal b{color:var(--gold);font-size:18px;font-weight:800}
 .bal .wrap>span:last-child{display:flex;align-items:center;gap:8px;opacity:.95}
 .bal .pend{min-height:28px;padding:0 10px;border-radius:999px;background:var(--gold);border-color:var(--gold);color:#1d1215;font-size:13px;font-weight:700}
+.rules .tog{margin-top:12px}

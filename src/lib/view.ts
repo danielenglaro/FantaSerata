@@ -26,7 +26,7 @@ import {
   syncClock,
   visibleBets,
 } from "./engine";
-import { adminId } from "./settings";
+import { adminId, newMarketsClosed } from "./settings";
 
 export interface MarketView extends Market {
   /** Quote attuali (calcolate con tutte le puntate) */
@@ -50,6 +50,8 @@ export interface GameView {
   area: PrivateArea;
   /** `me` è l'organizzatore (può cambiare le impostazioni) */
   isAdmin: boolean;
+  /** L'organizzatore ha chiuso la creazione di nuovi mercati */
+  newMarketsClosed: boolean;
   /** Ora del server (ms), per i conti alla rovescia sul telefono */
   now: number;
 }
@@ -74,6 +76,7 @@ export function viewFor(state: GameState, me: PlayerId, now: number): GameView {
     leaderboard: leaderboard(s),
     area,
     isAdmin: adminId(s) === me,
+    newMarketsClosed: newMarketsClosed(s),
     now,
   };
 }

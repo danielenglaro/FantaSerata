@@ -71,4 +71,18 @@ describe("azioni dal telefono", () => {
     expect(() => remote(setup(), { type: "setHiddenBets", by: "a", hidden: false }, "b")).toThrow("Solo l'organizzatore");
     expect(remote(setup(), { type: "setHiddenBets", hidden: false }, "a").config.hiddenBets).toBe(false);
   });
+
+  it("con la creazione chiusa nessuno scrive mercati, ma i live si aprono", () => {
+    expect(() => remote(setup(), { type: "setNewMarketsClosed", closed: true }, "b")).toThrow("Solo l'organizzatore");
+    const s = remote(setup(), { type: "setNewMarketsClosed", closed: true }, "a");
+    expect(s.log.at(-1)!.text).toBe("Daniele chiude la creazione di nuovi mercati");
+    for (const me of ["a", "b"]) {
+      expect(() => remote(s, { type: "createMarket", title: "Nuovo?", kind: "yesno" }, me)).toThrow("è chiusa");
+      expect(() => remote(s, { type: "loadPack" }, me)).toThrow("è chiusa");
+    }
+    expect(remote(s, { type: "openLive", index: 0 }, "b").markets).toHaveLength(2);
+    expect(remote(s, { type: "placeBet", marketId: "m1", outcomeId: "yes", stake: 10 }, "b").bets).toHaveLength(1);
+    const open = remote(s, { type: "setNewMarketsClosed", closed: false }, "a");
+    expect(remote(open, { type: "createMarket", title: "Nuovo?", kind: "yesno" }, "b").markets).toHaveLength(2);
+  });
 });

@@ -184,7 +184,7 @@ export default function Game({ code }: { code: string }) {
 
   // ───────── Mercati pronti ─────────
   function packBox() {
-    if (v.markets.some((m) => m.createdBy === "system")) return null;
+    if (v.newMarketsClosed || v.markets.some((m) => m.createdBy === "system")) return null;
     const missing = serataPack(v.guests, v.players.map((p) => p.name)).filter(
       (it) => !v.markets.some((m) => m.title.toLowerCase() === it.title.toLowerCase()),
     ).length;
@@ -539,6 +539,18 @@ export default function Game({ code }: { code: string }) {
             <span className="note">Ognuno vede solo le sue finché il mercato non è deciso. Le quote restano visibili.</span>
           </span>
         </label>
+        <label className="tog">
+          <input
+            type="checkbox"
+            checked={v.newMarketsClosed}
+            onChange={(e) => act({ type: "setNewMarketsClosed", closed: e.target.checked }, e.target.checked ? "Creazione mercati chiusa" : "Creazione mercati riaperta")}
+          />
+          <span>
+            <b>Chiudi la creazione di nuovi mercati</b>
+            <br />
+            <span className="note">Nessuno può scriverne di nuovi (neanche tu, finché non la riapri). I mercati live restano apribili.</span>
+          </span>
+        </label>
         <h3 style={{ margin: "16px 0 6px" }}>Fiches</h3>
         <p className="note">
           Fiches iniziali: <b>{cur}</b> a testa · {live} mercati. Consiglio: circa 75 fiches per mercato → {tip}.
@@ -598,6 +610,16 @@ export default function Game({ code }: { code: string }) {
     return (
       <>
         {packBox()}
+        {v.newMarketsClosed ? (
+          <div className="packbox">
+            <div>
+              <b>Creazione di nuovi mercati chiusa</b>
+              <span className="note">
+                {v.isAdmin ? "L'hai chiusa tu: la riapri da Classifica → Impostazioni." : "L'ha chiusa l'organizzatore."} I mercati live qui sotto si possono ancora aprire.
+              </span>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={submit} noValidate>
           <label>
             Cosa potrebbe succedere?
@@ -645,6 +667,7 @@ export default function Game({ code }: { code: string }) {
           <button className="go">Aggiungi mercato</button>
           <p className="note">{n} mercat{n === 1 ? "o aperto" : "i aperti"}. Dopo aver aggiunto resti qui, così ne scrivete tanti di fila.</p>
         </form>
+        )}
         <section className="rules">
           <h2>Live, da aprire al momento</h2>
           <p className="note">Si chiudono da soli dopo 2–3 minuti. Toccane uno quando a tavola parte la situazione giusta.</p>
