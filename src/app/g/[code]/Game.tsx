@@ -5,6 +5,7 @@ import { Market, ResultId, VOID, suggestedResult } from "@/lib/engine";
 import { livePack, serataPack } from "@/lib/serata-pack";
 import { GameView, MarketView, previewFromView } from "@/lib/view";
 import { ApiError, LAST_KEY, api, toast } from "../../client";
+import { Balance, CheckIcon, ChipStack, Odds, useFlip } from "../../ui";
 
 type Summary = { me: null; summary: { code: string; players: number; markets: number } };
 type Resp = GameView | Summary;
@@ -66,6 +67,8 @@ export default function Game({ code }: { code: string }) {
   const offset = useRef(0); // orologio server − orologio telefono
   const scrollTo = useRef<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const lbRef = useRef<HTMLDivElement>(null);
+  useFlip(lbRef);
 
   const apply = useCallback((d: Resp, n: number) => {
     if (n < applied.current) return; // risposta vecchia arrivata tardi
@@ -326,10 +329,10 @@ export default function Game({ code }: { code: string }) {
               disabled={!open}
               onClick={() => pick(r.outcome.id)}
             >
-              <span className="bar" style={{ width: `${(r.share * 100).toFixed(1)}%` }} />
+              <span className="bar" style={{ transform: `scaleX(${r.share.toFixed(4)})` }} />
               <span className="lab">{r.outcome.label}</span>
               {mineByO[r.outcome.id] ? <em>tu {mineByO[r.outcome.id]}</em> : null}
-              <span className="q">{r.odds ? "×" + r.odds.toFixed(2) : "—"}</span>
+              <Odds value={r.odds} />
             </button>
           ))}
         </div>
@@ -337,7 +340,7 @@ export default function Game({ code }: { code: string }) {
           <div className="bet">
             <div className="stakes">
               {[25, 50, 100, 200].map((val) => (
-                <button type="button" key={val} onClick={() => setStake(String(val))}>{val}</button>
+                <button type="button" key={val} className={s.s === String(val) ? "on" : ""} aria-pressed={s.s === String(val)} onClick={() => setStake(String(val))}>{val}</button>
               ))}
             </div>
             <input type="number" inputMode="numeric" min={1} value={s.s} onChange={(e) => setStake(e.target.value)} aria-label="Fiches da puntare" />
@@ -434,7 +437,7 @@ export default function Game({ code }: { code: string }) {
           <div className="btns">
             {m.outcomes.map((o) => (
               <button key={o.id} onClick={() => act({ type: "proposeResult", marketId: m.id, result: o.id })}>
-                {o.label}{sug === o.id ? " ✓" : ""}
+                {o.label}{sug === o.id && <CheckIcon />}
               </button>
             ))}
             <button className="danger" onClick={() => act({ type: "proposeResult", marketId: m.id, result: VOID })}>Annulla mercato</button>
@@ -491,13 +494,13 @@ export default function Game({ code }: { code: string }) {
     const max = Math.max(1, ...lb.map((r) => r.balance + r.atStake));
     return (
       <>
-        <div className="lb">
+        <div className="lb" ref={lbRef}>
           {lb.map((r, i) => (
-            <div className="lbr" key={r.player.id}>
+            <div className={`lbr ${r.player.id === me ? "me" : ""}`} key={r.player.id} data-flip={r.player.id}>
               <span className="pos">{i + 1}</span>
               <div>
                 <b>{r.player.name}</b>
-                <div className="track"><div className="fill" style={{ width: `${(((r.balance + r.atStake) / max) * 100).toFixed(1)}%` }} /></div>
+                <div className="track"><div className="fill" style={{ transform: `scaleX(${((r.balance + r.atStake) / max).toFixed(4)})` }} /></div>
                 <span className="note">{r.balance} disponibili · {r.atStake} in gioco</span>
               </div>
               <div className="tot">
@@ -802,11 +805,14 @@ export default function Game({ code }: { code: string }) {
     return (
       <>
         {packBox()}
-        <section className="mine-hero">
-          <div><span className="note">Disponibili</span><strong>{a.player.balance}</strong></div>
-          <div><span className="note">In gioco</span><strong>{atStake}</strong></div>
-          <div><span className="note">Posizione</span><strong>{a.rank}°<small>/{a.of}</small></strong></div>
-          <div><span className="note">Bilancio</span><strong className={net >= 0 ? "ok" : "no"}>{net >= 0 ? "+" : ""}{net}</strong></div>
+        <section className="standing">
+          <p>
+            Sei <strong>{a.rank}°</strong> su {a.of}
+            {a.settled.length > 0 && (
+              <> · sui mercati decisi sei a <strong className={net >= 0 ? "ok" : "no"}>{net >= 0 ? "+" : "−"}{Math.abs(net)}</strong></>
+            )}
+          </p>
+          <p className="note">{atStake > 0 ? `${atStake} fiches puntate su ${a.openBets.length} esit${a.openBets.length === 1 ? "o" : "i"} ancora da decidere.` : "Nessuna puntata in corso."}</p>
         </section>
         {a.toConfirm.length > 0 && (
           <>
@@ -833,7 +839,7 @@ export default function Game({ code }: { code: string }) {
                 <b>{b.market.title}</b>
                 <span className="note">{b.stake} su “{b.outcome.label}” · {b.market.status === "open" ? "aperto" : "chiuso, in attesa"}</span>
               </div>
-              <div className="pot">→ {b.potential}</div>
+              <div className="pot"><span className="note">se vince</span> {b.potential}</div>
             </div>
           ))
         ) : (
@@ -889,7 +895,7 @@ export default function Game({ code }: { code: string }) {
       <nav className="tabs">
         <div className="bal">
           <div className="wrap">
-            <span><b>{cur.balance}</b> fiches disponibili</span>
+            <span><Balance value={cur.balance} /> fiches disponibili</span>
             <span>
               {myAtStake} in gioco
               {pendingForMe > 0 && (
@@ -898,9 +904,9 @@ export default function Game({ code }: { code: string }) {
             </span>
           </div>
           {v.betsCloseAt !== undefined && (
-            <div className="wrap clock">
+            <div className={`wrap clock ${v.betsCloseAt > now && v.betsCloseAt - now < 10 * 60_000 ? "soon" : ""}`}>
               {v.betsCloseAt > now ? (
-                <>Puntate aperte ancora <b>{countdown(v.betsCloseAt - now)}</b> · fino alle {hhmm(v.betsCloseAt)}</>
+                <>Puntate aperte ancora <b>{countdown(v.betsCloseAt - now)}</b> · fino alle {hhmm(v.betsCloseAt)}{v.betsCloseAt - now < 10 * 60_000 ? " · ultimi minuti!" : ""}</>
               ) : (
                 <>Puntate chiuse{v.markets.some((m) => m.status === "open") ? " (tranne i live)" : ""}</>
               )}
@@ -914,7 +920,7 @@ export default function Game({ code }: { code: string }) {
         </div>
       </nav>
       <main>
-        <div className="wrap">
+        <div className="wrap view" key={tab}>
           {tab === "io" ? ioView() : tab === "mercati" ? marketsView() : tab === "classifica" ? boardView() : tab === "nuovo" ? newView() : tab === "impostazioni" ? (
             <>
               {raiseBox()}
@@ -966,7 +972,7 @@ function Login({ code, summary, onIn, onShare }: { code: string; summary: Summar
     <>
       <section className="hero">
         <div className="wrap">
-          <h1>Fanta Serata</h1>
+          <div className="hero-head"><h1>Fanta Serata</h1><ChipStack /></div>
           <p>Scrivi il tuo nome per entrare nella tua area. Le tue puntate le vedi solo tu.</p>
           <form className="loginf" onSubmit={submit} noValidate>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Il tuo nome" autoComplete="off" autoCapitalize="words" aria-label="Il tuo nome" />

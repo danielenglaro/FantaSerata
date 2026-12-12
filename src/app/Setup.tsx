@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, LAST_KEY, toast } from "./client";
+import { ChipStack } from "./ui";
 
 const GUESTS = "Angela\nEmidio\nAlessandro\nDaniela\nAntonella";
 
@@ -53,7 +54,7 @@ export default function Setup() {
     <>
       <section className="hero">
         <div className="wrap">
-          <h1>Fanta Serata</h1>
+          <div className="hero-head"><h1>Fanta Serata</h1><ChipStack /></div>
           <p>
             Fiches finte, scommesse vostre: scrivete cosa pensate che succederà a cena e puntateci sopra. Chi ha più
             fiches a fine serata vince.
