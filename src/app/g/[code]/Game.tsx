@@ -165,6 +165,7 @@ export default function Game({ code }: { code: string }) {
   const pname = (id: string) => (id === "system" ? "Il banco" : v.players.find((p) => p.id === id)?.name ?? "?");
   const olabel = (m: Market, r?: ResultId) => (r === VOID ? "Annullato" : m.outcomes.find((o) => o.id === r)?.label ?? r ?? "");
   const cur = v.players.find((p) => p.id === me)!;
+  const myAtStake = v.leaderboard.find((r) => r.player.id === me)?.atStake ?? 0;
   const pendingForMe = v.markets.filter((m) => m.proposal && !m.proposal.approvals.includes(me)).length;
 
   const goTab = (t: Tab) => {
@@ -341,7 +342,7 @@ export default function Game({ code }: { code: string }) {
               {!stakeN || stakeN < 1 ? (
                 "Scegli quante fiches."
               ) : (
-                <>Se vince, incassi circa <b>{previewFromView(m, s.o, stakeN)}</b> (+{previewFromView(m, s.o, stakeN) - stakeN}). La quota si muove finché il mercato è aperto.</>
+                <>Se vince, incassi circa <b>{previewFromView(m, s.o, stakeN)}</b> (+{previewFromView(m, s.o, stakeN) - stakeN}). Ti restano <b>{cur.balance - stakeN}</b> fiches. La quota si muove finché il mercato è aperto.</>
               )}
             </div>
           </div>
@@ -792,13 +793,20 @@ export default function Game({ code }: { code: string }) {
             <h1>Ciao {cur.name}</h1>
             <button className="chip" onClick={logout}>Esci</button>
           </div>
-          <p className="turn">
-            <b className="gold-t">{cur.balance}</b> fiches
-            {pendingForMe > 0 && ` · ${pendingForMe} esit${pendingForMe > 1 ? "i" : "o"} da confermare`}
-          </p>
         </div>
       </header>
       <nav className="tabs">
+        <div className="bal">
+          <div className="wrap">
+            <span><b>{cur.balance}</b> fiches disponibili</span>
+            <span>
+              {myAtStake} in gioco
+              {pendingForMe > 0 && (
+                <button className="pend" onClick={() => goTab("io")}>{pendingForMe} da confermare</button>
+              )}
+            </span>
+          </div>
+        </div>
         <div className="wrap">
           {TABS.map(([k, l]) => (
             <button key={k} className={tab === k ? "on" : ""} onClick={() => goTab(k)}>{l}</button>
