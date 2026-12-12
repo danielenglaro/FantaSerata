@@ -8,7 +8,7 @@ import { ApiError, LAST_KEY, api, toast } from "../../client";
 
 type Summary = { me: null; summary: { code: string; players: number; markets: number } };
 type Resp = GameView | Summary;
-type Tab = "io" | "mercati" | "classifica" | "nuovo" | "diario";
+type Tab = "io" | "mercati" | "classifica" | "nuovo" | "diario" | "impostazioni";
 type Filter = "open" | "locked" | "done";
 type NewKind = "yesno" | "who" | "choice" | "overunder";
 
@@ -497,7 +497,6 @@ export default function Game({ code }: { code: string }) {
             </div>
           ))}
         </div>
-        {raiseBox()}
         <section className="rules">
           <h2>Come funziona</h2>
           <ul>
@@ -526,7 +525,7 @@ export default function Game({ code }: { code: string }) {
     return (
       <section className="rules">
         <h2>Impostazioni</h2>
-        <p className="note">Le vedi solo tu, come organizzatore.</p>
+        <p className="note">Le vedi solo tu, come organizzatore. Ogni modifica finisce nel Diario.</p>
         <label className="tog">
           <input
             type="checkbox"
@@ -838,12 +837,29 @@ export default function Game({ code }: { code: string }) {
       </nav>
       <main>
         <div className="wrap">
-          {tab === "io" ? ioView() : tab === "mercati" ? marketsView() : tab === "classifica" ? boardView() : tab === "nuovo" ? newView() : logView()}
+          {tab === "io" ? ioView() : tab === "mercati" ? marketsView() : tab === "classifica" ? boardView() : tab === "nuovo" ? newView() : tab === "impostazioni" ? (
+            <>
+              {raiseBox()}
+              <div className="btns" style={{ marginTop: 24 }}>
+                <button onClick={() => goTab("io")}>← Torna alla partita</button>
+              </div>
+            </>
+          ) : logView()}
         </div>
       </main>
       <div className="bottombar">
         <div className="wrap">
-          <span className="note">Partita {v.code}</span>
+          <span className="note codebar">
+            Partita {v.code}
+            {v.isAdmin && (
+              <button className={`gear ${tab === "impostazioni" ? "on" : ""}`} aria-label="Impostazioni" title="Impostazioni" onClick={() => goTab(tab === "impostazioni" ? "io" : "impostazioni")}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </button>
+            )}
+          </span>
           <button className="share" onClick={share}>Condividi link</button>
         </div>
       </div>

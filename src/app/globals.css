@@ -124,3 +124,6 @@ button:disabled{opacity:.6}
 .bal .wrap>span:last-child{display:flex;align-items:center;gap:8px;opacity:.95}
 .bal .pend{min-height:28px;padding:0 10px;border-radius:999px;background:var(--gold);border-color:var(--gold);color:#1d1215;font-size:13px;font-weight:700}
 .rules .tog{margin-top:12px}
+.codebar{display:flex;align-items:center;gap:2px}
+.gear{min-height:40px;width:40px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center;opacity:.7}
+.gear.on{color:var(--wine);opacity:1}
