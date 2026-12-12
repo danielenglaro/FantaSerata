@@ -515,6 +515,7 @@ export default function Game({ code }: { code: string }) {
 
   // ───────── Ricarica fiches ─────────
   function raiseBox() {
+    if (!v.isAdmin) return null;
     const cur = v.config.startingBalance;
     const live = v.markets.filter((m) => m.status !== "void").length;
     const tip = Math.max(cur + 500, Math.ceil((live * 75) / 500) * 500);
@@ -523,7 +524,21 @@ export default function Game({ code }: { code: string }) {
     const diff = n - cur;
     return (
       <section className="rules">
-        <h2>Fiches</h2>
+        <h2>Impostazioni</h2>
+        <p className="note">Le vedi solo tu, come organizzatore.</p>
+        <label className="tog">
+          <input
+            type="checkbox"
+            checked={v.config.hiddenBets}
+            onChange={(e) => act({ type: "setHiddenBets", hidden: e.target.checked }, e.target.checked ? "Puntate segrete" : "Puntate visibili")}
+          />
+          <span>
+            <b>Puntate segrete</b>
+            <br />
+            <span className="note">Ognuno vede solo le sue finché il mercato non è deciso. Le quote restano visibili.</span>
+          </span>
+        </label>
+        <h3 style={{ margin: "16px 0 6px" }}>Fiches</h3>
         <p className="note">
           Fiches iniziali: <b>{cur}</b> a testa · {live} mercati. Consiglio: circa 75 fiches per mercato → {tip}.
           Alzandole, tutti ricevono la differenza: mercati e puntate restano come sono.

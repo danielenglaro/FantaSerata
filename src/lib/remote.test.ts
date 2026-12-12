@@ -63,8 +63,12 @@ describe("azioni dal telefono", () => {
   });
 
   it("ricarica le fiches di tutti a nome di chi è loggato", () => {
-    const s = remote(setup(), { type: "raiseStartingBalance", by: "a", amount: 3000 }, "b");
+    const s = remote(setup(), { type: "raiseStartingBalance", by: "b", amount: 3000 }, "a");
     expect(s.players.every((p) => p.balance === 3000)).toBe(true);
-    expect(s.log.at(-1)!.text).toContain("Fra porta");
+    expect(s.log.at(-1)!.text).toContain("Daniele porta");
+    // Fra non può, anche se prova a farsi passare per Daniele
+    expect(() => remote(setup(), { type: "raiseStartingBalance", by: "a", amount: 3000 }, "b")).toThrow("Solo l'organizzatore");
+    expect(() => remote(setup(), { type: "setHiddenBets", by: "a", hidden: false }, "b")).toThrow("Solo l'organizzatore");
+    expect(remote(setup(), { type: "setHiddenBets", hidden: false }, "a").config.hiddenBets).toBe(false);
   });
 });

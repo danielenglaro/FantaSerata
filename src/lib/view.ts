@@ -26,6 +26,7 @@ import {
   syncClock,
   visibleBets,
 } from "./engine";
+import { adminId } from "./settings";
 
 export interface MarketView extends Market {
   /** Quote attuali (calcolate con tutte le puntate) */
@@ -47,6 +48,8 @@ export interface GameView {
   me: PlayerId;
   leaderboard: Standing[];
   area: PrivateArea;
+  /** `me` è l'organizzatore (può cambiare le impostazioni) */
+  isAdmin: boolean;
   /** Ora del server (ms), per i conti alla rovescia sul telefono */
   now: number;
 }
@@ -70,6 +73,7 @@ export function viewFor(state: GameState, me: PlayerId, now: number): GameView {
     me,
     leaderboard: leaderboard(s),
     area,
+    isAdmin: adminId(s) === me,
     now,
   };
 }

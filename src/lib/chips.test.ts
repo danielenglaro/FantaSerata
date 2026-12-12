@@ -13,7 +13,7 @@ function setup(): GameState {
   return s;
 }
 
-const raise = (s: GameState, amount: number, by = "c") =>
+const raise = (s: GameState, amount: number, by = "a") =>
   raiseStartingBalance(s, { type: "raiseStartingBalance", at: T0 + 1, by, amount });
 
 describe("ricarica fiches", () => {
@@ -26,7 +26,7 @@ describe("ricarica fiches", () => {
     expect(s.markets).toEqual(s0.markets);
     expect(s.bets).toEqual(s0.bets);
     expect(leaderboard(s).map((r) => [r.player.id, r.profit])).toEqual(before);
-    expect(s.log.at(-1)!.text).toBe("Ele porta le fiches iniziali a 3000: +2000 a tutti");
+    expect(s.log.at(-1)!.text).toBe("Daniele porta le fiches iniziali a 3000: +2000 a tutti");
     expect(s.version).toBe(s0.version + 1);
   });
 
@@ -35,5 +35,6 @@ describe("ricarica fiches", () => {
     expect(() => raise(setup(), 500)).toThrow("Si può solo aumentare");
     expect(() => raise(setup(), 1500.5)).toThrow("non valido");
     expect(() => raise(setup(), 2000, "zzz")).toThrow("Giocatore sconosciuto");
+    expect(() => raise(setup(), 3000, "c")).toThrow("Solo l'organizzatore");
   });
 });
