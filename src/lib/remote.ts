@@ -3,7 +3,7 @@
  * imposta `at`, forza chi agisce al giocatore del cookie e genera gli id.
  * Oltre alle azioni del motore gestisce `loadPack` e `openLive`.
  */
-import { Action, GameError, GameState, applyAction, newId } from "./engine";
+import { Action, GameError, GameState, applyAction, newId, syncClock } from "./engine";
 import { addSerataPack, openLive } from "./serata-pack";
 import { EditMarket, deleteMarket, editMarket } from "./edit";
 import { SetBetsDeadline, applyDeadline, setBetsDeadline } from "./deadline";
@@ -62,7 +62,23 @@ export function applyRemoteAction(state: GameState, action: RemoteAction, me: st
   return applyDeadline(applyRaw(state, action, me, at));
 }
 
+/**
+ * Prima si punta, poi si segna cosa succede: esiti e conteggi solo sui mercati
+ * con le puntate già chiuse (all'orario dell'organizzatore o allo scadere di un live).
+ */
+export function assertBetsClosed(state: GameState, marketId: string, at: number, what: "esito" | "conteggio"): void {
+  const m = syncClock(state, at).markets.find((x) => x.id === marketId);
+  if (m?.status === "open")
+    throw new GameError(
+      what === "esito"
+        ? "Gli esiti si segnano quando le puntate sono chiuse"
+        : "Si inizia a contare quando le puntate sono chiuse",
+    );
+}
+
 function applyRaw(state: GameState, action: RemoteAction, me: string, at: number): GameState {
+  if (action.type === "proposeResult") assertBetsClosed(state, action.marketId, at, "esito");
+  if (action.type === "bumpCounter") assertBetsClosed(state, action.marketId, at, "conteggio");
   if ((action.type === "createMarket" || action.type === "loadPack") && newMarketsClosed(state))
     throw new GameError("La creazione di nuovi mercati è chiusa");
   if (action.type === "setBetsDeadline") return setBetsDeadline(state, { ...action, at, by: me });

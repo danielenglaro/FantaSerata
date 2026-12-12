@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { GameError, GameState, applyAction, createGame } from "./engine";
+import { GameError, GameState, VOID, applyAction, createGame } from "./engine";
 import { applyRemoteAction, sanitizeAction } from "./remote";
 
 const T0 = 1_000_000;
@@ -23,7 +23,8 @@ describe("azioni dal telefono", () => {
   });
 
   it("non si può confermare a nome di un altro né creare mercati del banco", () => {
-    let s = remote(setup(), { type: "proposeResult", marketId: "m1", by: "c", result: "yes" }, "a");
+    const locked = applyAction(setup(), { type: "lockMarket", at: T0, marketId: "m1", by: "a" });
+    let s = remote(locked, { type: "proposeResult", marketId: "m1", by: "c", result: "yes" }, "a");
     expect(s.markets[0].proposal!.by).toBe("a");
     expect(() => remote(s, { type: "approveResult", marketId: "m1", by: "c" }, "a")).toThrow("Hai già confermato");
     s = remote(s, { type: "createMarket", by: "system", title: "Nuovo", kind: "yesno" }, "b");
@@ -86,5 +87,26 @@ describe("azioni dal telefono", () => {
     expect(remote(s, { type: "placeBet", marketId: "m1", outcomeId: "yes", stake: 10 }, "b").bets).toHaveLength(1);
     const open = remote(s, { type: "setNewMarketsClosed", closed: false }, "a");
     expect(remote(open, { type: "createMarket", title: "Nuovo?", kind: "yesno" }, "b").markets).toHaveLength(2);
+  });
+
+  it("esiti e conteggi solo a puntate chiuse", () => {
+    let s = applyAction(setup(), { type: "createMarket", at: T0, by: "a", marketId: "ou", title: "Brindisi", kind: "overunder", line: 2.5 });
+    expect(() => remote(s, { type: "proposeResult", marketId: "m1", result: "yes" }, "a")).toThrow("quando le puntate sono chiuse");
+    expect(() => remote(s, { type: "proposeResult", marketId: "m1", result: VOID }, "a")).toThrow("quando le puntate sono chiuse");
+    expect(() => remote(s, { type: "bumpCounter", marketId: "ou", delta: 1 }, "b")).toThrow("Si inizia a contare");
+    // L'organizzatore chiude le puntate: ora si segna
+    s = remote(s, { type: "setBetsDeadline", closeAt: T0 + 10 }, "a");
+    s = remote(s, { type: "bumpCounter", marketId: "ou", delta: 1 }, "b", T0 + 20);
+    expect(s.markets[1].counter).toBe(1);
+    s = remote(s, { type: "proposeResult", marketId: "m1", result: "yes" }, "b", T0 + 20);
+    expect(s.markets[0].proposal!.by).toBe("b");
+  });
+
+  it("un live si segna allo scadere del suo timer", () => {
+    const s = remote(setup(), { type: "openLive", index: 1 }, "c", T0);
+    const id = s.markets[1].id;
+    const r = s.markets[1].outcomes[0].id;
+    expect(() => remote(s, { type: "proposeResult", marketId: id, result: r }, "a", T0 + 1000)).toThrow("quando le puntate sono chiuse");
+    expect(remote(s, { type: "proposeResult", marketId: id, result: r }, "a", T0 + 2 * 60_000).markets[1].proposal).toBeDefined();
   });
 });
