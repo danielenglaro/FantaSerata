@@ -1,8 +1,9 @@
 /**
  * Modifica di un mercato esistente. Non cambia le regole del motore:
- *  - la domanda si può correggere finché il mercato non è deciso;
- *  - opzioni e linea solo se nessuno ha ancora puntato (altrimenti
- *    cambierebbe il significato delle puntate già fatte).
+ *  - solo se nessuno ci ha ancora puntato (altrimenti cambierebbe il
+ *    significato delle puntate già fatte);
+ *  - un mercato scritto da un giocatore lo modifica solo chi l'ha scritto,
+ *    quelli pronti dell'app ("system") chiunque.
  * Opzioni e linea vengono validate dal motore stesso (createMarket).
  */
 import { GameError, GameState, MarketId, PlayerId, applyAction, syncClock } from "./engine";
@@ -28,6 +29,8 @@ export function editMarket(prev: GameState, a: EditMarket): GameState {
   const who = s.players.find((p) => p.id === a.by) ?? fail("Giocatore sconosciuto");
   const m = s.markets.find((x) => x.id === a.marketId) ?? fail("Mercato sconosciuto");
   if (m.status === "resolved" || m.status === "void") fail("Mercato già chiuso");
+  if (m.createdBy !== "system" && m.createdBy !== a.by) fail("Solo chi ha scritto il mercato può modificarlo");
+  if (s.bets.some((b) => b.marketId === m.id)) fail("Ci sono già puntate: il mercato non si può più modificare");
 
   const title = String(a.title ?? "").trim();
   if (!title) fail("Serve una domanda");
@@ -42,8 +45,6 @@ export function editMarket(prev: GameState, a: EditMarket): GameState {
   if (!titleChanged && !optsChanged && !lineChanged) fail("Niente da modificare");
 
   if (optsChanged || lineChanged) {
-    if (s.bets.some((b) => b.marketId === m.id))
-      fail("Ci sono già puntate: puoi cambiare solo la domanda");
     // Il motore valida e costruisce gli esiti come per un mercato nuovo
     const tmp = applyAction(
       { ...s, markets: [], bets: [], log: [] },

@@ -232,6 +232,8 @@ export default function Game({ code }: { code: string }) {
     const others = v.bets.filter((b) => b.marketId === m.id && b.playerId !== me);
     const canDel = open && myBets.length === 0 && !m.othersHaveBet;
     const noBets = myBets.length === 0 && !m.othersHaveBet;
+    // Modifica: solo senza puntate, e solo chi l'ha scritto (quelli pronti dell'app: chiunque)
+    const canEdit = !final && noBets && (m.createdBy === "system" || m.createdBy === me);
     const ed = editing?.id === m.id ? editing : null;
     const startEdit = () =>
       setEditing({ id: m.id, title: m.title, options: m.outcomes.map((o) => o.label).join("\n"), line: String(m.line ?? "") });
@@ -289,7 +291,6 @@ export default function Game({ code }: { code: string }) {
                 <input type="text" inputMode="decimal" value={ed.line} onChange={(e) => setEditing({ ...ed, line: e.target.value })} />
               </label>
             )}
-            {!noBets && m.kind !== "yesno" && <p className="note">Ci sono già puntate: puoi cambiare solo la domanda.</p>}
             <div className="btns">
               <button className="go" style={{ width: "auto" }}>Salva</button>
               <button type="button" onClick={() => setEditing(null)}>Annulla</button>
@@ -363,9 +364,9 @@ export default function Game({ code }: { code: string }) {
           <div className="mine note">Altri hanno puntato: si scopre chi e cosa a mercato deciso.</div>
         ) : null}
         {resultBox(m, final, open, sug)}
-        {!final && !ed && (
+        {!ed && (canEdit || canDel) && (
           <div className="btns" style={{ marginTop: 8 }}>
-            <button style={{ minHeight: 36, fontSize: 14 }} onClick={startEdit}>Modifica</button>
+            {canEdit && <button style={{ minHeight: 36, fontSize: 14 }} onClick={startEdit}>Modifica</button>}
             {canDel && (
               <button className="danger" style={{ minHeight: 36, fontSize: 14 }} onClick={() => act({ type: "deleteMarket", marketId: m.id }, "Mercato cancellato")}>
                 Cancella mercato

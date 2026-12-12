@@ -57,9 +57,11 @@ describe("azioni dal telefono", () => {
   });
 
   it("modifica un mercato a nome di chi è loggato", () => {
-    const s = remote(setup(), { type: "editMarket", by: "a", marketId: "m1", title: "Ci sarà un brindisi?" }, "c");
+    const s = remote(setup(), { type: "editMarket", by: "b", marketId: "m1", title: "Ci sarà un brindisi?" }, "a");
     expect(s.markets[0].title).toBe("Ci sarà un brindisi?");
-    expect(s.log.at(-1)!.text).toContain("Ele modifica");
+    expect(s.log.at(-1)!.text).toContain("Daniele modifica");
+    // Ele non può modificare il mercato di Daniele, anche se si spaccia per lui
+    expect(() => remote(setup(), { type: "editMarket", by: "a", marketId: "m1", title: "Altro?" }, "c")).toThrow("Solo chi ha scritto");
   });
 
   it("ricarica le fiches di tutti a nome di chi è loggato", () => {

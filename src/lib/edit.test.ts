@@ -4,61 +4,72 @@ import { editMarket } from "./edit";
 
 const T0 = 1_000_000;
 
+// Mercati: "yn" e "ou" scritti da Daniele (a), "ch" scritto da Fra (b), "sys" pronto dell'app.
 function setup(): GameState {
   let s = createGame("TEST", {}, ["Angela", "Emidio"]);
   for (const [pid, name] of [["a", "Daniele"], ["b", "Fra"], ["c", "Ele"]] as const)
     s = applyAction(s, { type: "join", at: T0, playerId: pid, name });
-  const mk = (marketId: string, extra: Partial<Action>) =>
-    (s = applyAction(s, { type: "createMarket", at: T0, by: "a", marketId, title: "Domanda", ...extra } as Action));
-  mk("yn", { kind: "yesno", title: "Si parla di calcio?" });
-  mk("ch", { kind: "choice", title: "Chi brinda?", options: ["Angela", "Emilio"] });
-  mk("ou", { kind: "overunder", title: "Quanti brindisi?", line: 1.5 });
+  const mk = (marketId: string, by: string, extra: Partial<Action>) =>
+    (s = applyAction(s, { type: "createMarket", at: T0, by, marketId, title: "Domanda", ...extra } as Action));
+  mk("yn", "a", { kind: "yesno", title: "Si parla di calcio?" });
+  mk("ch", "b", { kind: "choice", title: "Chi brinda?", options: ["Angela", "Emilio"] });
+  mk("ou", "a", { kind: "overunder", title: "Quanti brindisi?", line: 1.5 });
+  mk("sys", "system", { kind: "yesno", title: "Si canta?" });
   return s;
 }
 
-const edit = (s: GameState, marketId: string, extra: Record<string, unknown>) =>
-  editMarket(s, { type: "editMarket", at: T0 + 5, by: "b", marketId, title: "", ...extra } as never);
+const edit = (s: GameState, by: string, marketId: string, extra: Record<string, unknown>) =>
+  editMarket(s, { type: "editMarket", at: T0 + 5, by, marketId, title: "", ...extra } as never);
 
 const bet = (s: GameState, marketId: string, outcomeId: string) =>
   applyAction(s, { type: "placeBet", at: T0 + 1, betId: "b1", playerId: "c", marketId, outcomeId, stake: 50 });
 
+const find = (s: GameState, id: string) => s.markets.find((m) => m.id === id)!;
+
 describe("modifica mercato", () => {
-  it("corregge la domanda e lo scrive nel diario", () => {
+  it("chi l'ha scritto corregge la domanda e lo scrive nel diario", () => {
     const s0 = setup();
-    const s = edit(s0, "yn", { title: "Si parla di calcio a tavola?" });
-    expect(s.markets[0].title).toBe("Si parla di calcio a tavola?");
+    const s = edit(s0, "a", "yn", { title: "Si parla di calcio a tavola?" });
+    expect(find(s, "yn").title).toBe("Si parla di calcio a tavola?");
     expect(s.version).toBe(s0.version + 1);
-    expect(s.log.at(-1)!.text).toContain("Fra modifica");
-    expect(s0.markets[0].title).toBe("Si parla di calcio?"); // lo stato precedente non cambia
+    expect(s.log.at(-1)!.text).toContain("Daniele modifica");
+    expect(find(s0, "yn").title).toBe("Si parla di calcio?"); // lo stato precedente non cambia
   });
 
-  it("cambia le opzioni se nessuno ha puntato (validate dal motore)", () => {
-    const s = edit(setup(), "ch", { title: "Chi brinda?", options: ["Angela", "Emidio", "Nessuno"] });
-    expect(s.markets[1].outcomes.map((o) => o.label)).toEqual(["Angela", "Emidio", "Nessuno"]);
-    expect(() => edit(setup(), "ch", { title: "Chi brinda?", options: ["Angela"] })).toThrow("Servono da 2 a 10 opzioni");
+  it("solo chi l'ha scritto può modificare un mercato dei giocatori", () => {
+    expect(() => edit(setup(), "a", "ch", { title: "Chi brinda per primo?" })).toThrow("Solo chi ha scritto");
+    expect(() => edit(setup(), "c", "yn", { title: "Altro?" })).toThrow("Solo chi ha scritto");
+    expect(find(edit(setup(), "b", "ch", { title: "Chi brinda per primo?" }), "ch").title).toBe("Chi brinda per primo?");
   });
 
-  it("cambia la linea se nessuno ha puntato", () => {
-    const s = edit(setup(), "ou", { title: "Quanti brindisi?", line: 2.5 });
-    expect(s.markets[2].line).toBe(2.5);
-    expect(s.markets[2].outcomes[0].label).toBe("Più di 2.5");
-    expect(() => edit(setup(), "ou", { title: "Quanti brindisi?", line: 2 })).toThrow(/\.5/);
+  it("i mercati pronti dell'app li modifica chiunque", () => {
+    for (const by of ["a", "b", "c"]) expect(find(edit(setup(), by, "sys", { title: "Si canta a fine cena?" }), "sys").title).toBe("Si canta a fine cena?");
   });
 
-  it("con puntate si può cambiare solo la domanda", () => {
-    const s = bet(setup(), "ch", "o0");
-    expect(() => edit(s, "ch", { title: "Chi brinda?", options: ["Angela", "Emidio"] })).toThrow("Ci sono già puntate");
-    const ok = edit(s, "ch", { title: "Chi brinda per primo?", options: ["Angela", "Emilio"] });
-    expect(ok.markets[1].title).toBe("Chi brinda per primo?");
-    expect(ok.bets).toHaveLength(1);
+  it("cambia le opzioni (validate dal motore)", () => {
+    const s = edit(setup(), "b", "ch", { title: "Chi brinda?", options: ["Angela", "Emidio", "Nessuno"] });
+    expect(find(s, "ch").outcomes.map((o) => o.label)).toEqual(["Angela", "Emidio", "Nessuno"]);
+    expect(() => edit(setup(), "b", "ch", { title: "Chi brinda?", options: ["Angela"] })).toThrow("Servono da 2 a 10 opzioni");
+  });
+
+  it("cambia la linea", () => {
+    const s = edit(setup(), "a", "ou", { title: "Quanti brindisi?", line: 2.5 });
+    expect(find(s, "ou").line).toBe(2.5);
+    expect(find(s, "ou").outcomes[0].label).toBe("Più di 2.5");
+    expect(() => edit(setup(), "a", "ou", { title: "Quanti brindisi?", line: 2 })).toThrow(/\.5/);
+  });
+
+  it("con anche una sola puntata non si modifica più niente, neanche la domanda", () => {
+    expect(() => edit(bet(setup(), "ch", "o0"), "b", "ch", { title: "Chi brinda per primo?" })).toThrow("Ci sono già puntate");
+    expect(() => edit(bet(setup(), "sys", "yes"), "a", "sys", { title: "Si canta?!" })).toThrow("Ci sono già puntate");
   });
 
   it("non modifica mercati decisi, domande vuote o senza cambiamenti", () => {
     let s = setup();
-    expect(() => edit(s, "yn", { title: "  " })).toThrow("Serve una domanda");
-    expect(() => edit(s, "yn", { title: "Si parla di calcio?" })).toThrow("Niente da modificare");
+    expect(() => edit(s, "a", "yn", { title: "  " })).toThrow("Serve una domanda");
+    expect(() => edit(s, "a", "yn", { title: "Si parla di calcio?" })).toThrow("Niente da modificare");
     s = applyAction(s, { type: "proposeResult", at: T0 + 2, marketId: "yn", by: "a", result: "yes" });
     s = applyAction(s, { type: "approveResult", at: T0 + 3, marketId: "yn", by: "b" });
-    expect(() => edit(s, "yn", { title: "Altro" })).toThrow("Mercato già chiuso");
+    expect(() => edit(s, "a", "yn", { title: "Altro" })).toThrow("Mercato già chiuso");
   });
 });
