@@ -1,0 +1,757 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Market, ResultId, VOID, suggestedResult } from "@/lib/engine";
+import { livePack, serataPack } from "@/lib/serata-pack";
+import { GameView, MarketView, previewFromView } from "@/lib/view";
+import { ApiError, LAST_KEY, api, toast } from "../../client";
+
+type Summary = { me: null; summary: { code: string; players: number; markets: number } };
+type Resp = GameView | Summary;
+type Tab = "io" | "mercati" | "classifica" | "nuovo" | "diario";
+type Filter = "open" | "locked" | "done";
+type NewKind = "yesno" | "who" | "choice" | "overunder";
+
+const TABS: [Tab, string][] = [
+  ["io", "La mia area"],
+  ["mercati", "Mercati"],
+  ["classifica", "Classifica"],
+  ["nuovo", "Nuovo"],
+  ["diario", "Diario"],
+];
+const KIND: Record<Market["kind"], string> = { yesno: "Sì / No", choice: "Scelta", overunder: "Over / Under" };
+const STATUS: Record<Market["status"], string> = {
+  open: "Scommesse aperte",
+  locked: "Scommesse chiuse",
+  resolved: "Deciso",
+  void: "Annullato",
+};
+
+/** Sta scrivendo in un campo? Allora non ridisegno con i dati del polling. */
+function typing() {
+  const el = document.activeElement as HTMLInputElement | null;
+  if (!el) return false;
+  if (el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
+  return el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit"].includes(el.type);
+}
+
+export default function Game({ code }: { code: string }) {
+  const [data, setData] = useState<Resp | null>(null);
+  const [notFound, setNotFound] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("io");
+  const [filter, setFilter] = useState<Filter>("open");
+  const [tagF, setTagF] = useState("");
+  const [sel, setSel] = useState<Record<string, { o: string; s: string }>>({});
+  const [newKind, setNewKind] = useState<NewKind>("yesno");
+  const [draft, setDraft] = useState({ title: "", options: "", line: "1.5", close: "" });
+  const [whoKey, setWhoKey] = useState(0);
+  const [, tick] = useState(0);
+
+  const seq = useRef(0); // ordine delle richieste
+  const applied = useRef(0); // ultima risposta applicata
+  const busy = useRef(false);
+  const offset = useRef(0); // orologio server − orologio telefono
+  const scrollTo = useRef<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  const apply = useCallback((d: Resp, n: number) => {
+    if (n < applied.current) return; // risposta vecchia arrivata tardi
+    applied.current = n;
+    if (d.me) offset.current = d.now - Date.now();
+    setData(d);
+  }, []);
+
+  const refresh = useCallback(
+    async (force = false) => {
+      if (!force && typing()) return;
+      const n = ++seq.current;
+      try {
+        apply(await api<Resp>(`/api/game/${code}`), n);
+        setNotFound(null);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) setNotFound(e.message);
+      }
+    },
+    [code, apply],
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST_KEY, code);
+    } catch {}
+    refresh(true);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 2000);
+    const onVis = () => document.visibilityState === "visible" && refresh(true);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [code, refresh]);
+
+  // Conto alla rovescia dei mercati a tempo anche se il polling è fermo
+  useEffect(() => {
+    const id = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!scrollTo.current) return;
+    const el = document.querySelector(`[data-card="${scrollTo.current}"]`);
+    scrollTo.current = null;
+    if (el) el.scrollIntoView({ block: "start" });
+  });
+
+  async function act(action: Record<string, unknown>, okMsg?: string): Promise<boolean> {
+    if (busy.current) return false; // niente doppio tocco
+    busy.current = true;
+    const n = ++seq.current;
+    try {
+      apply(await api<GameView>(`/api/game/${code}/action`, { action }), n);
+      if (okMsg) toast(okMsg);
+      return true;
+    } catch (e) {
+      toast((e as Error).message);
+      if (e instanceof ApiError && e.status === 401) refresh(true);
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function share() {
+    const url = `${location.origin}/g/${code}`;
+    const text = "Fanta Serata: entra col tuo nome";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Fanta Serata", text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast("Link copiato");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast(url);
+    }
+  }
+
+  // ───────── Stati senza partita ─────────
+  if (notFound)
+    return (
+      <section className="hero">
+        <div className="wrap">
+          <h1>Fanta Serata</h1>
+          <p>{notFound}: controlla il codice {code}.</p>
+          <a className="back" href="/">Crea una nuova partita →</a>
+        </div>
+      </section>
+    );
+  if (!data)
+    return (
+      <header className="top">
+        <div className="wrap"><h1>Fanta Serata</h1><p className="turn">Carico la partita…</p></div>
+      </header>
+    );
+  if (data.me === null) return <Login code={code} summary={data.summary} onIn={() => { setTab("io"); setSel({}); refresh(true); }} onShare={share} />;
+
+  // ───────── Partita ─────────
+  const v = data;
+  const me = v.me;
+  const now = Date.now() + offset.current;
+  const pname = (id: string) => (id === "system" ? "Il banco" : v.players.find((p) => p.id === id)?.name ?? "?");
+  const olabel = (m: Market, r?: ResultId) => (r === VOID ? "Annullato" : m.outcomes.find((o) => o.id === r)?.label ?? r ?? "");
+  const cur = v.players.find((p) => p.id === me)!;
+  const pendingForMe = v.markets.filter((m) => m.proposal && !m.proposal.approvals.includes(me)).length;
+
+  const goTab = (t: Tab) => {
+    setTab(t);
+    window.scrollTo(0, 0);
+  };
+
+  async function logout() {
+    try {
+      await api("/api/logout", {});
+    } catch {}
+    setSel({});
+    window.scrollTo(0, 0);
+    refresh(true);
+  }
+
+  // ───────── Mercati pronti ─────────
+  function packBox() {
+    if (v.markets.some((m) => m.createdBy === "system")) return null;
+    const missing = serataPack(v.guests, v.players.map((p) => p.name)).filter(
+      (it) => !v.markets.some((m) => m.title.toLowerCase() === it.title.toLowerCase()),
+    ).length;
+    if (!missing) return null;
+    return (
+      <div className="packbox">
+        <div>
+          <b>{missing} mercati pronti da caricare</b>
+          <span className="note">Divisi per momento della serata. Quelli che non vi piacciono li cancellate.</span>
+        </div>
+        <button
+          className="go"
+          style={{ width: "auto" }}
+          onClick={async () => {
+            const ok = await act({ type: "loadPack" });
+            if (ok) {
+              setTab("mercati");
+              setFilter("open");
+              setTagF("");
+              window.scrollTo(0, 0);
+              toast(`Caricati ${missing} mercati`);
+            }
+          }}
+        >
+          Carica
+        </button>
+      </div>
+    );
+  }
+
+  // ───────── Scheda mercato ─────────
+  function marketCard(m: MarketView) {
+    const open = m.status === "open";
+    const final = m.status === "resolved" || m.status === "void";
+    const s = sel[m.id];
+    const myBets = v.bets.filter((b) => b.marketId === m.id && b.playerId === me);
+    const mineByO: Record<string, number> = {};
+    myBets.forEach((b) => (mineByO[b.outcomeId] = (mineByO[b.outcomeId] || 0) + b.stake));
+    let status = STATUS[m.status];
+    if (open && m.closesAt) {
+      const left = m.closesAt - now;
+      status += left < 60_000 ? ` · chiude tra ${Math.max(0, Math.ceil(left / 1000))} s` : ` · chiude tra ${Math.ceil(left / 60000)} min`;
+    }
+    const sug = suggestedResult(m);
+    const others = v.bets.filter((b) => b.marketId === m.id && b.playerId !== me);
+    const canDel = open && myBets.length === 0 && !m.othersHaveBet;
+
+    const stakeN = s ? Math.floor(+s.s) : 0;
+    const pick = (o: string) =>
+      setSel((x) => {
+        const y = { ...x };
+        if (y[m.id]?.o === o) delete y[m.id];
+        else y[m.id] = { o, s: y[m.id]?.s || "50" };
+        return y;
+      });
+    const setStake = (val: string) => setSel((x) => ({ ...x, [m.id]: { ...x[m.id], s: val } }));
+
+    return (
+      <article className="card" data-card={m.id} key={m.id}>
+        <div className="meta">
+          <span>
+            {m.tag && <><b>{m.tag}</b> · </>}
+            {KIND[m.kind]}
+            {m.createdBy !== "system" && ` · di ${pname(m.createdBy)}`}
+          </span>
+          <span>{status}</span>
+        </div>
+        <h3>{m.title}</h3>
+        {m.kind === "overunder" && (
+          <div className="counter">
+            <button disabled={final} aria-label="meno uno" onClick={() => act({ type: "bumpCounter", marketId: m.id, delta: -1 })}>−</button>
+            <strong>{m.counter}</strong>
+            <button disabled={final} aria-label="più uno" onClick={() => act({ type: "bumpCounter", marketId: m.id, delta: 1 })}>+</button>
+            <span className="note">linea {m.line}{open ? " · il primo + chiude le puntate" : ""}</span>
+          </div>
+        )}
+        <div className="odds">
+          {m.odds.map((r) => (
+            <button
+              key={r.outcome.id}
+              className={`row ${s?.o === r.outcome.id ? "sel" : ""} ${m.result === r.outcome.id ? "win" : ""}`}
+              disabled={!open}
+              onClick={() => pick(r.outcome.id)}
+            >
+              <span className="bar" style={{ width: `${(r.share * 100).toFixed(1)}%` }} />
+              <span className="lab">{r.outcome.label}</span>
+              {mineByO[r.outcome.id] ? <em>tu {mineByO[r.outcome.id]}</em> : null}
+              <span className="q">{r.odds ? "×" + r.odds.toFixed(2) : "—"}</span>
+            </button>
+          ))}
+        </div>
+        {open && s && (
+          <div className="bet">
+            <div className="stakes">
+              {[25, 50, 100, 200].map((val) => (
+                <button type="button" key={val} onClick={() => setStake(String(val))}>{val}</button>
+              ))}
+            </div>
+            <input type="number" inputMode="numeric" min={1} value={s.s} onChange={(e) => setStake(e.target.value)} aria-label="Fiches da puntare" />
+            <button
+              className="go"
+              onClick={async () => {
+                const ok = await act({ type: "placeBet", marketId: m.id, outcomeId: s.o, stake: stakeN }, "Puntata fatta");
+                if (ok) setSel((x) => { const y = { ...x }; delete y[m.id]; return y; });
+              }}
+            >
+              Punta su “{olabel(m, s.o)}”
+            </button>
+            <div className="prev">
+              {!stakeN || stakeN < 1 ? (
+                "Scegli quante fiches."
+              ) : (
+                <>Se vince, incassi circa <b>{previewFromView(m, s.o, stakeN)}</b> (+{previewFromView(m, s.o, stakeN) - stakeN}). La quota si muove finché il mercato è aperto.</>
+              )}
+            </div>
+          </div>
+        )}
+        {open && myBets.length > 0 && (
+          <div className="mine">
+            Le tue puntate:{" "}
+            {myBets.map((b) => (
+              <button key={b.id} onClick={() => act({ type: "cancelBet", betId: b.id })}>{b.stake} su {olabel(m, b.outcomeId)} · ritira</button>
+            ))}
+          </div>
+        )}
+        {others.length > 0 ? (
+          <div className="mine note">
+            {final ? "Chi ha puntato" : "Puntate degli altri"}: {others.map((b) => `${pname(b.playerId)} ${b.stake} su ${olabel(m, b.outcomeId)}`).join(" · ")}
+          </div>
+        ) : v.config.hiddenBets && !final && m.othersHaveBet ? (
+          <div className="mine note">Altri hanno puntato: si scopre chi e cosa a mercato deciso.</div>
+        ) : null}
+        {resultBox(m, final, open, sug)}
+        {canDel && (
+          <div className="btns" style={{ marginTop: 8 }}>
+            <button className="danger" style={{ minHeight: 36, fontSize: 14 }} onClick={() => act({ type: "deleteMarket", marketId: m.id }, "Mercato cancellato")}>
+              Cancella mercato
+            </button>
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  function resultBox(m: MarketView, final: boolean, open: boolean, sug?: string) {
+    if (final) {
+      const pays = Object.entries(m.payouts || {}).filter(([, val]) => val > 0);
+      return (
+        <div className="res">
+          <div><span className="ok">Esito: {olabel(m, m.result)}</span></div>
+          <div>
+            {m.status === "void"
+              ? "Puntate rimborsate."
+              : pays.length
+                ? pays.map(([p, val]) => `${pname(p)} +${val}`).join(" · ")
+                : "Nessun vincitore: vince il banco."}
+          </div>
+        </div>
+      );
+    }
+    if (m.proposal) {
+      const p = m.proposal;
+      const need = Math.min(v.config.quorum, v.players.length);
+      return (
+        <div className="res">
+          <div>
+            <b>{pname(p.by)}</b> dice: <b>{olabel(m, p.result)}</b> ({p.approvals.length}/{need} conferme)
+          </div>
+          <div className="btns">
+            {p.approvals.includes(me) ? (
+              <span className="note">Serve la conferma di un altro giocatore.</span>
+            ) : (
+              <button className="go" style={{ width: "auto" }} onClick={() => act({ type: "approveResult", marketId: m.id }, "Confermato")}>Confermo</button>
+            )}
+            <button onClick={() => act({ type: "rejectResult", marketId: m.id })}>Contesta</button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="res">
+        {open && (
+          <div className="btns">
+            <button onClick={() => act({ type: "lockMarket", marketId: m.id })}>Chiudi le puntate</button>
+          </div>
+        )}
+        <details>
+          <summary>È successo? Proponi l&apos;esito</summary>
+          <div className="btns">
+            {m.outcomes.map((o) => (
+              <button key={o.id} onClick={() => act({ type: "proposeResult", marketId: m.id, result: o.id })}>
+                {o.label}{sug === o.id ? " ✓" : ""}
+              </button>
+            ))}
+            <button className="danger" onClick={() => act({ type: "proposeResult", marketId: m.id, result: VOID })}>Annulla mercato</button>
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  // ───────── Mercati ─────────
+  function marketsView() {
+    const tags = [...new Set(v.markets.map((m) => m.tag).filter(Boolean))] as string[];
+    if (v.markets.some((m) => m.createdBy !== "system")) tags.push("Vostri");
+    const byTag = (m: Market) => !tagF || (tagF === "Vostri" ? m.createdBy !== "system" : m.tag === tagF);
+    const groups: Record<Filter, MarketView[]> = { open: [], locked: [], done: [] };
+    v.markets.filter(byTag).forEach((m) => (m.status === "open" ? groups.open : m.status === "locked" ? groups.locked : groups.done).push(m));
+    groups.open.sort((a, b) => (a.closesAt || Infinity) - (b.closesAt || Infinity)); // i live in cima
+    groups.locked.sort((a, b) => (b.proposal ? 1 : 0) - (a.proposal ? 1 : 0));
+    groups.done.reverse();
+    const labels: Record<Filter, string> = { open: "Aperti", locked: "Da decidere", done: "Chiusi" };
+    const list = groups[filter];
+    return (
+      <>
+        {packBox()}
+        {tags.length > 1 && (
+          <div className="seg tagrow">
+            {["", ...tags].map((t) => (
+              <button key={t || "_all"} className={tagF === t ? "on" : ""} onClick={() => setTagF(t)}>{t || "Tutti"}</button>
+            ))}
+          </div>
+        )}
+        <div className="seg">
+          {(Object.keys(groups) as Filter[]).map((k) => (
+            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{labels[k]} {groups[k].length}</button>
+          ))}
+        </div>
+        {list.length ? (
+          list.map(marketCard)
+        ) : filter === "open" ? (
+          <div className="empty">
+            <p>Nessun mercato ancora. Scrivete voi cosa potrebbe succedere.</p>
+            <button className="go" style={{ width: "auto" }} onClick={() => goTab("nuovo")}>Scrivi il primo mercato</button>
+          </div>
+        ) : (
+          <p className="empty">Niente qui per ora.</p>
+        )}
+      </>
+    );
+  }
+
+  // ───────── Classifica ─────────
+  function boardView() {
+    const lb = v.leaderboard;
+    const max = Math.max(1, ...lb.map((r) => r.balance + r.atStake));
+    return (
+      <>
+        <div className="lb">
+          {lb.map((r, i) => (
+            <div className="lbr" key={r.player.id}>
+              <span className="pos">{i + 1}</span>
+              <div>
+                <b>{r.player.name}</b>
+                <div className="track"><div className="fill" style={{ width: `${(((r.balance + r.atStake) / max) * 100).toFixed(1)}%` }} /></div>
+                <span className="note">{r.balance} disponibili · {r.atStake} in gioco</span>
+              </div>
+              <div className="tot">
+                {r.balance + r.atStake}
+                <small className={r.profit >= 0 ? "ok" : "no"}>{r.profit >= 0 ? "+" : ""}{r.profit}</small>
+              </div>
+            </div>
+          ))}
+        </div>
+        <section className="rules">
+          <h2>Come funziona</h2>
+          <ul>
+            <li><b>Totalizzatore.</b> Tutte le puntate di un mercato vanno in un piatto. Chi indovina se lo divide in proporzione a quanto ha puntato.</li>
+            <li><b>Quote.</b> ×2.50 vuol dire che ogni fiche puntata ne rende 2,5 se vinci. Più gente punta su un esito, più la sua quota scende.</li>
+            <li><b>Banco.</b> Mette {v.config.houseSeedPerOutcome} fiches su ogni esito, così anche chi va controcorrente da solo vince qualcosa.</li>
+            <li><b>Limiti.</b> Massimo {v.config.maxStakePerMarket} fiches per mercato a testa: nessuno si gioca tutto in un colpo.</li>
+            <li><b>Chiusura.</b> Le puntate si chiudono a mano, a tempo, al primo conteggio di un over/under o quando qualcuno propone un esito.</li>
+            <li><b>Arbitri.</b> Un esito vale solo se lo confermano {v.config.quorum} giocatori diversi. In caso di dubbio: annulla e rimborsa.</li>
+            {v.config.hiddenBets && <li><b>Puntate segrete.</b> Ognuno vede solo le sue finché il mercato non è deciso, poi si scopre tutto.</li>}
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  // ───────── Nuovo mercato ─────────
+  function newView() {
+    const n = v.markets.filter((m) => m.status === "open").length;
+    const all = [...v.guests, ...v.players.map((p) => p.name)];
+    const setD = (k: keyof typeof draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setDraft((d) => ({ ...d, [k]: e.target.value }));
+
+    async function submit(ev: React.FormEvent<HTMLFormElement>) {
+      ev.preventDefault();
+      const f = new FormData(ev.currentTarget);
+      const kind = newKind === "who" ? "choice" : newKind;
+      const ok = await act(
+        {
+          type: "createMarket",
+          title: draft.title,
+          kind,
+          options: newKind === "who" ? f.getAll("who").map(String) : newKind === "choice" ? draft.options.split("\n") : undefined,
+          line: newKind === "overunder" ? +draft.line.replace(",", ".") : undefined,
+          closesInMinutes: draft.close ? +draft.close : undefined,
+        },
+        "Mercato aggiunto",
+      );
+      if (ok) {
+        setDraft((d) => ({ ...d, title: "", options: "" }));
+        setWhoKey((k) => k + 1);
+        titleRef.current?.focus();
+      }
+    }
+
+    return (
+      <>
+        {packBox()}
+        <form onSubmit={submit} noValidate>
+          <label>
+            Cosa potrebbe succedere?
+            <input ref={titleRef} name="title" value={draft.title} onChange={setD("title")} placeholder="Scrivi la domanda" autoComplete="off" />
+          </label>
+          <div className="seg" role="group" aria-label="Tipo">
+            {([["yesno", "Sì / No"], ["who", "Chi…?"], ["choice", "Scelta libera"], ["overunder", "Quante volte"]] as [NewKind, string][]).map(([k, l]) => (
+              <button type="button" key={k} className={newKind === k ? "on" : ""} onClick={() => setNewKind(k)}>{l}</button>
+            ))}
+          </div>
+          {newKind === "who" && (
+            <fieldset className="pick" key={whoKey}>
+              <legend>Tra chi? (2–10)</legend>
+              {all.map((g) => (
+                <label key={g}>
+                  <input type="checkbox" name="who" value={g} defaultChecked={v.guests.includes(g) && v.guests.length <= 6} /> {g}
+                </label>
+              ))}
+              <label><input type="checkbox" name="who" value="Nessuno" /> Nessuno</label>
+            </fieldset>
+          )}
+          {newKind === "choice" && (
+            <label>
+              Opzioni, una per riga (2–10)
+              <textarea name="options" rows={4} value={draft.options} onChange={setD("options")} />
+            </label>
+          )}
+          {newKind === "overunder" && (
+            <>
+              <label>
+                Linea: “più o meno di…” (deve finire in ,5)
+                <input name="line" type="text" inputMode="decimal" value={draft.line} onChange={setD("line")} />
+              </label>
+              <p className="note">Durante la cena contate con + e −. Il primo conteggio chiude le puntate.</p>
+            </>
+          )}
+          <label>
+            Chiusura automatica
+            <select name="close" value={draft.close} onChange={setD("close")}>
+              {[["", "Nessuna, la chiudiamo noi"], ["3", "Tra 3 minuti"], ["5", "Tra 5 minuti"], ["10", "Tra 10 minuti"], ["30", "Tra 30 minuti"]].map(([val, l]) => (
+                <option key={val} value={val}>{l}</option>
+              ))}
+            </select>
+          </label>
+          <button className="go">Aggiungi mercato</button>
+          <p className="note">{n} mercat{n === 1 ? "o aperto" : "i aperti"}. Dopo aver aggiunto resti qui, così ne scrivete tanti di fila.</p>
+        </form>
+        <section className="rules">
+          <h2>Live, da aprire al momento</h2>
+          <p className="note">Si chiudono da soli dopo 2–3 minuti. Toccane uno quando a tavola parte la situazione giusta.</p>
+          {livePack(v.guests).map((l, i) => (
+            <button
+              key={i}
+              className="link"
+              onClick={async () => {
+                if (await act({ type: "openLive", index: i }, "Mercato live aperto")) {
+                  setTab("mercati");
+                  setFilter("open");
+                  setTagF("");
+                  window.scrollTo(0, 0);
+                }
+              }}
+            >
+              {l.title} <span className="note">· {l.minutes} min</span>
+            </button>
+          ))}
+        </section>
+        <section className="rules">
+          <h2>Come scrivere un buon mercato</h2>
+          <ul>
+            <li><b>Verificabile.</b> Deve essere chiaro a tutti e tre se è successo o no. “Emidio parla di lavoro per più di 5 minuti” meglio di “Emidio è nervoso”.</li>
+            <li><b>Incerto.</b> I migliori sono quelli su cui non siete d&apos;accordo: se tutti puntate uguale, nessuno guadagna.</li>
+            <li><b>Definite i dettagli prima.</b> Conta anche se lo dice per scherzo? Vale anche dopo cena? Scrivetelo nella domanda.</li>
+            <li><b>Cose ripetute → “Quante volte”.</b> Brindisi, bicchieri, una frase tormentone: scegliete una linea che vi sembra a metà strada.</li>
+            <li><b>Chi scrive non decide.</b> Gli esiti li conferma sempre un secondo giocatore.</li>
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  // ───────── Diario ─────────
+  function logView() {
+    const t = (ms: number) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+    return (
+      <>
+        <ul className="log">
+          {v.log.length ? (
+            v.log.slice().reverse().map((l, i) => (
+              <li key={v.log.length - i}><time>{t(l.at)}</time>{l.text}</li>
+            ))
+          ) : (
+            <li>Ancora niente.</li>
+          )}
+        </ul>
+        <div className="res" style={{ marginTop: 24 }}>
+          <div className="btns">
+            <button onClick={share}>Condividi il link della partita</button>
+            <a href="/"><button className="danger">Nuova partita</button></a>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // ───────── La mia area ─────────
+  function ioView() {
+    const a = v.area;
+    const net = a.settled.reduce((t, x) => t + x.net, 0);
+    const atStake = a.openBets.reduce((t, x) => t + x.stake, 0);
+    return (
+      <>
+        {packBox()}
+        <section className="mine-hero">
+          <div><span className="note">Disponibili</span><strong>{a.player.balance}</strong></div>
+          <div><span className="note">In gioco</span><strong>{atStake}</strong></div>
+          <div><span className="note">Posizione</span><strong>{a.rank}°<small>/{a.of}</small></strong></div>
+          <div><span className="note">Bilancio</span><strong className={net >= 0 ? "ok" : "no"}>{net >= 0 ? "+" : ""}{net}</strong></div>
+        </section>
+        {a.toConfirm.length > 0 && (
+          <>
+            <h2 className="sec">Da confermare</h2>
+            {a.toConfirm.map((m) => (
+              <div className="item" key={m.id}>
+                <div>
+                  <b>{m.title}</b>
+                  <span className="note">{pname(m.proposal!.by)} dice: {olabel(m, m.proposal!.result)}</span>
+                </div>
+                <div className="btns">
+                  <button className="go" style={{ width: "auto" }} onClick={() => act({ type: "approveResult", marketId: m.id }, "Confermato")}>Confermo</button>
+                  <button onClick={() => act({ type: "rejectResult", marketId: m.id })}>Contesta</button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+        <h2 className="sec">Le mie puntate aperte</h2>
+        {a.openBets.length ? (
+          a.openBets.map((b) => (
+            <div className="item" key={b.market.id + b.outcome.id}>
+              <div>
+                <b>{b.market.title}</b>
+                <span className="note">{b.stake} su “{b.outcome.label}” · {b.market.status === "open" ? "aperto" : "chiuso, in attesa"}</span>
+              </div>
+              <div className="pot">→ {b.potential}</div>
+            </div>
+          ))
+        ) : (
+          <p className="note">Nessuna puntata in corso.</p>
+        )}
+        {a.notBetYet.length > 0 && (
+          <>
+            <h2 className="sec">Non hai ancora puntato su</h2>
+            {a.notBetYet.map((m) => (
+              <button
+                key={m.id}
+                className="link"
+                onClick={() => {
+                  setTab("mercati");
+                  setFilter("open");
+                  setTagF("");
+                  scrollTo.current = m.id;
+                }}
+              >
+                {m.title}
+              </button>
+            ))}
+          </>
+        )}
+        {a.settled.length > 0 && (
+          <>
+            <h2 className="sec">Risultati</h2>
+            {a.settled.slice().reverse().map((x) => (
+              <div className="item" key={x.market.id}>
+                <div>
+                  <b>{x.market.title}</b>
+                  <span className="note">Esito: {olabel(x.market, x.market.result)} · puntate {x.staked}</span>
+                </div>
+                <div className={`pot ${x.net >= 0 ? "ok" : "no"}`}>{x.net >= 0 ? "+" : ""}{x.net}</div>
+              </div>
+            ))}
+          </>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <header className="top">
+        <div className="wrap">
+          <div className="brand">
+            <h1>Ciao {cur.name}</h1>
+            <button className="chip" onClick={logout}>Esci</button>
+          </div>
+          <p className="turn">
+            <b className="gold-t">{cur.balance}</b> fiches
+            {pendingForMe > 0 && ` · ${pendingForMe} esit${pendingForMe > 1 ? "i" : "o"} da confermare`}
+          </p>
+        </div>
+      </header>
+      <nav className="tabs">
+        <div className="wrap">
+          {TABS.map(([k, l]) => (
+            <button key={k} className={tab === k ? "on" : ""} onClick={() => goTab(k)}>{l}</button>
+          ))}
+        </div>
+      </nav>
+      <main>
+        <div className="wrap">
+          {tab === "io" ? ioView() : tab === "mercati" ? marketsView() : tab === "classifica" ? boardView() : tab === "nuovo" ? newView() : logView()}
+        </div>
+      </main>
+      <div className="bottombar">
+        <div className="wrap">
+          <span className="note">Partita {v.code}</span>
+          <button className="share" onClick={share}>Condividi link</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Login({ code, summary, onIn, onShare }: { code: string; summary: Summary["summary"]; onIn: () => void; onShare: () => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api("/api/login", { code, name });
+      window.scrollTo(0, 0);
+      onIn();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <section className="hero">
+        <div className="wrap">
+          <h1>Fanta Serata</h1>
+          <p>Scrivi il tuo nome per entrare nella tua area. Le tue puntate le vedi solo tu.</p>
+          <form className="loginf" onSubmit={submit} noValidate>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Il tuo nome" autoComplete="off" autoCapitalize="words" aria-label="Il tuo nome" />
+            <button className="go gold" disabled={busy}>Entra</button>
+          </form>
+        </div>
+      </section>
+      <main>
+        <div className="wrap">
+          <p className="note">Partita {summary.code} · {summary.players} giocatori · {summary.markets} mercati</p>
+          <p className="note">Mandate questo link agli altri giocatori: ognuno entra col suo nome dal suo telefono.</p>
+          <button onClick={onShare}>Condividi il link della partita</button>
+        </div>
+      </main>
+    </>
+  );
+}

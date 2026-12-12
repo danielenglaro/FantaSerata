@@ -1,0 +1,58 @@
+import { describe, it, expect } from "vitest";
+import { GameError, GameState, applyAction, createGame } from "./engine";
+import { applyRemoteAction, sanitizeAction } from "./remote";
+
+const T0 = 1_000_000;
+
+function setup(): GameState {
+  let s = createGame("TEST", {}, ["Angela", "Emidio", "Alessandro"]);
+  for (const [pid, name] of [["a", "Daniele"], ["b", "Fra"], ["c", "Ele"]] as const)
+    s = applyAction(s, { type: "join", at: T0, playerId: pid, name });
+  return applyAction(s, { type: "createMarket", at: T0, by: "a", marketId: "m1", title: "Brindisi?", kind: "yesno" });
+}
+
+const remote = (s: GameState, raw: unknown, me: string, at = T0 + 10) => applyRemoteAction(s, sanitizeAction(raw, me), me, at);
+
+describe("azioni dal telefono", () => {
+  it("non si può puntare a nome di un altro", () => {
+    const s = remote(setup(), { type: "placeBet", playerId: "a", marketId: "m1", outcomeId: "yes", stake: 100 }, "b");
+    expect(s.bets).toHaveLength(1);
+    expect(s.bets[0].playerId).toBe("b");
+    expect(s.bets[0].id).toMatch(/^b_/);
+    expect(s.players.find((p) => p.id === "a")!.balance).toBe(1000);
+  });
+
+  it("non si può confermare a nome di un altro né creare mercati del banco", () => {
+    let s = remote(setup(), { type: "proposeResult", marketId: "m1", by: "c", result: "yes" }, "a");
+    expect(s.markets[0].proposal!.by).toBe("a");
+    expect(() => remote(s, { type: "approveResult", marketId: "m1", by: "c" }, "a")).toThrow("Hai già confermato");
+    s = remote(s, { type: "createMarket", by: "system", title: "Nuovo", kind: "yesno" }, "b");
+    expect(s.markets[1].createdBy).toBe("b");
+    expect(s.markets[1].id).toMatch(/^m_/);
+  });
+
+  it("il tempo lo decide il server", () => {
+    const s = remote(setup(), { type: "placeBet", at: 1, marketId: "m1", outcomeId: "no", stake: 10 }, "c", T0 + 99);
+    expect(s.bets[0].at).toBe(T0 + 99);
+  });
+
+  it("rifiuta join e azioni sconosciute", () => {
+    expect(() => sanitizeAction({ type: "join", name: "X" }, "a")).toThrow(GameError);
+    expect(() => sanitizeAction({ type: "boh" }, "a")).toThrow("Azione non permessa");
+    expect(() => sanitizeAction(null, "a")).toThrow(GameError);
+  });
+
+  it("carica i mercati pronti una volta sola", () => {
+    const s1 = remote(setup(), { type: "loadPack" }, "a");
+    expect(s1.markets.length).toBeGreaterThan(50);
+    expect(remote(s1, { type: "loadPack" }, "b").markets.length).toBe(s1.markets.length);
+  });
+
+  it("apre un mercato live che si chiude da solo", () => {
+    const s = remote(setup(), { type: "openLive", index: 1 }, "c", T0);
+    const live = s.markets[1];
+    expect(live.createdBy).toBe("c");
+    expect(live.closesAt).toBe(T0 + 2 * 60_000);
+    expect(() => remote(s, { type: "openLive", index: 99 }, "c")).toThrow(GameError);
+  });
+});

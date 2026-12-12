@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fanta Serata</title>
+<meta name="claude:search" content="Un gioco di scommesse a fiches finte per una cena tra famiglie: i giocatori puntano su cosa diranno o faranno gli ospiti. Mercati sì/no, a scelta multipla e over/under con contatore, quote a totalizzatore, conferma dei risultati da parte di due giocatori e classifica. Interfaccia mobile color vino, da usare passandosi il telefono.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140a0d);--ink:light-dark(#1d1215,#f6eef0);--mute:light-dark(#6f5a60,#b9a3a9);--wine:light-dark(#7b1330,#3a0d1b);--card:light-dark(#ffffff,#1f1115);--line:light-dark(#eadde0,#3a2228);--soft:light-dark(#f6e6ea,#3b1822);--gold:#f2b705;--ok:light-dark(#1f7a4d,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,textarea,select{font-size:16px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><header style="background:#7b1330;color:#fff;padding:28px 16px"><h1>Fanta Serata</h1></header></div>
+
+<style>
+.top{background:var(--wine);color:#fff;padding:18px 0 14px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.brand h1{font-size:34px}
+.brand small{opacity:.8}
+.who{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff;display:flex;gap:8px;align-items:center}
+.chip b{font-weight:800;color:var(--gold)}
+.chip.on{background:#fff;color:#7b1330;border-color:#fff}
+.chip.on b{color:#7b1330}
+.turn{margin:10px 0 0;font-size:14px;opacity:.85}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+.tabs button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent;font-weight:600;color:var(--mute);flex:none}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--wine)}
+main{padding:16px 0 120px}
+.seg{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.seg button{min-height:38px;border-radius:999px;font-size:14px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.empty{color:var(--mute);padding:24px 0}
+</style>
+
+<style>
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;background:var(--card)}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.card h3{font-size:21px;margin-bottom:12px}
+.odds{display:grid;gap:6px}
+.row{position:relative;display:flex;align-items:center;gap:10px;text-align:left;overflow:hidden;width:100%}
+.row .bar{position:absolute;inset:0 auto 0 0;background:var(--soft);z-index:0}
+.row>span,.row>em{position:relative;z-index:1}
+.row .lab{flex:1;font-weight:600}
+.row .q{font-weight:800;font-variant-numeric:tabular-nums}
+.row em{font-style:normal;font-size:12px;background:var(--gold);color:#1d1215;border-radius:999px;padding:1px 8px}
+.row.sel{border-color:var(--wine);box-shadow:inset 0 0 0 2px var(--wine)}
+.row.win{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok)}
+.row:disabled{cursor:default;color:inherit}
+.bet{margin-top:12px;display:grid;gap:8px}
+.stakes{display:flex;gap:6px;flex-wrap:wrap}
+.stakes button{min-width:56px}
+.go{background:var(--wine);color:#fff;border-color:var(--wine);font-weight:800;width:100%}
+.prev{font-size:14px;color:var(--mute)}
+.mine{font-size:14px;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mine button{min-height:34px;font-size:13px}
+.counter{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.counter strong{font-size:34px;font-family:"Young Serif",serif;min-width:48px;text-align:center}
+.counter button{width:52px;font-size:22px;font-weight:800}
+.res{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);display:grid;gap:8px;font-size:15px}
+.res .btns{display:flex;gap:6px;flex-wrap:wrap}
+.ok{color:var(--ok);font-weight:700}
+.no{color:var(--bad)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+</style>
+
+<style>
+.lb{display:grid;gap:10px}
+.lbr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center}
+.lbr .pos{font-family:"Young Serif",serif;font-size:22px}
+.lbr .track{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:4px}
+.lbr .fill{height:100%;background:var(--wine)}
+.lbr .tot{font-weight:800;font-size:20px;text-align:right}
+.lbr .tot small{display:block;font-weight:400;font-size:13px}
+.rules{margin-top:28px}
+.rules h2{font-size:24px;margin-bottom:8px}
+.rules li{margin-bottom:6px}
+form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.log li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log time{color:var(--mute);font-size:13px;margin-right:8px;font-variant-numeric:tabular-nums}
+.log{list-style:none;padding:0;margin:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;max-width:calc(100% - 32px);z-index:20;font-weight:600}
+.danger{color:var(--bad)}
+.packbox{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--soft);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.packbox>div{display:grid;flex:1 1 200px}
+.tagrow{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+.tagrow button{flex:none}
+.tog{display:flex;gap:12px;align-items:flex-start;font-weight:400;font-size:16px}
+.tog input{width:22px;height:22px;margin-top:2px;flex:none}
+.loginf{display:flex;gap:8px;margin-top:18px;max-width:460px}
+.loginf input{background:#fff;color:#1d1215;border:0}
+.gold{background:var(--gold);border-color:var(--gold);color:#1d1215;width:auto;padding:0 22px}
+.gold-t{color:var(--gold);font-size:20px}
+.brand .chip{min-height:40px}
+.mine-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+@media(max-width:520px){.mine-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mine-hero div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid}
+.mine-hero strong{font-family:"Young Serif",serif;font-weight:400;font-size:30px;line-height:1.1}
+.mine-hero small{font-size:15px;color:var(--mute)}
+.sec{font-size:22px;margin:22px 0 8px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.item>div:first-child{display:grid;flex:1 1 200px}
+.pot{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.link{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 0;color:var(--wine);font-weight:600}
+:root[data-theme=dark] .link{color:#f2a0b4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .link{color:#f2a0b4}}
+.pick{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px}
+.pick legend{font-weight:600;font-size:14px;padding:0 4px}
+.pick label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;font-size:16px}
+.pick input{width:22px;height:22px}
+.note{font-size:13px;color:var(--mute)}
+.hero{background:var(--wine);color:#fff;padding:32px 0 28px}
+.hero h1{font-size:44px}
+.hero p{max-width:560px;opacity:.9}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:18px}
+.steps div{background:rgba(255,255,255,.1);border-radius:14px;padding:12px;font-size:15px}
+.steps b{display:block;color:var(--gold);font-size:22px;font-family:"Young Serif",serif}
+.bottombar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.bottombar .wrap{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:14px}
+</style>
+
+<script>"use strict";
+var FS = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/lib/index.ts
+  var index_exports = {};
+  __export(index_exports, {
+    DEFAULT_CONFIG: () => DEFAULT_CONFIG,
+    GameError: () => GameError,
+    TAGS: () => TAGS,
+    VOID: () => VOID,
+    addSerataPack: () => addSerataPack,
+    applyAction: () => applyAction,
+    computePayouts: () => computePayouts,
+    createGame: () => createGame,
+    findPlayerByName: () => findPlayerByName,
+    leaderboard: () => leaderboard,
+    livePack: () => livePack,
+    newGameCode: () => newGameCode,
+    newId: () => newId,
+    oddsOf: () => oddsOf,
+    openLive: () => openLive,
+    poolsOf: () => poolsOf,
+    previewPayout: () => previewPayout,
+    privateArea: () => privateArea,
+    serataPack: () => serataPack,
+    stakeOf: () => stakeOf,
+    suggestedResult: () => suggestedResult,
+    syncClock: () => syncClock,
+    visibleBets: () => visibleBets
+  });
+
+  // src/lib/engine.ts
+  var VOID = "__VOID__";
+  var DEFAULT_CONFIG = {
+    startingBalance: 1e3,
+    maxStakePerMarket: 300,
+    houseSeedPerOutcome: 50,
+    quorum: 2,
+    hiddenBets: true
+  };
+  var GameError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "GameError";
+    }
+  };
+  function newId(prefix = "") {
+    const rnd = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+    return prefix + rnd;
+  }
+  function newGameCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "";
+    for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  function fail(msg) {
+    throw new GameError(msg);
+  }
+  function findPlayer(s, id) {
+    return s.players.find((p) => p.id === id) ?? fail("Giocatore sconosciuto");
+  }
+  function findMarket(s, id) {
+    return s.markets.find((m) => m.id === id) ?? fail("Mercato sconosciuto");
+  }
+  function playerName(s, id) {
+    if (id === "system") return "Il banco";
+    return s.players.find((p) => p.id === id)?.name ?? "?";
+  }
+  function resultLabel(m, r) {
+    if (r === VOID) return "ANNULLATO";
+    return m.outcomes.find((o) => o.id === r)?.label ?? r;
+  }
+  function createGame(code = newGameCode(), config = {}, guests = []) {
+    const cfg = { ...DEFAULT_CONFIG, ...config };
+    if (cfg.quorum < 1) fail("Il quorum deve essere almeno 1");
+    const cleanGuests = [...new Set(guests.map((g) => g.trim()).filter(Boolean))];
+    return { code, config: cfg, players: [], markets: [], bets: [], log: [], guests: cleanGuests, version: 0 };
+  }
+  function syncClock(state, now) {
+    let changed = false;
+    const markets = state.markets.map((m) => {
+      if (m.status === "open" && m.closesAt !== void 0 && now >= m.closesAt) {
+        changed = true;
+        return { ...m, status: "locked" };
+      }
+      return m;
+    });
+    return changed ? { ...state, markets } : state;
+  }
+  function applyAction(prev, action) {
+    const s = structuredClone(syncClock(prev, action.at));
+    const log = (text) => s.log.push({ at: action.at, text });
+    switch (action.type) {
+      case "join": {
+        const name = action.name.trim();
+        if (!name) fail("Serve un nome");
+        if (s.players.some((p) => p.id === action.playerId)) break;
+        if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+          fail("Nome gi\xE0 usato");
+        s.players.push({ id: action.playerId, name, balance: s.config.startingBalance });
+        log(`${name} \xE8 al tavolo`);
+        break;
+      }
+      case "createMarket": {
+        if (action.by !== "system") findPlayer(s, action.by);
+        if (s.markets.some((m) => m.id === action.marketId)) fail("Mercato gi\xE0 esistente");
+        const title = action.title.trim();
+        if (!title) fail("Serve una domanda");
+        let outcomes;
+        let line;
+        let counter;
+        if (action.kind === "yesno") {
+          outcomes = [
+            { id: "yes", label: "S\xEC" },
+            { id: "no", label: "No" }
+          ];
+        } else if (action.kind === "choice") {
+          const opts = (action.options ?? []).map((o) => o.trim()).filter(Boolean);
+          if (opts.length < 2 || opts.length > 10) fail("Servono da 2 a 10 opzioni");
+          if (new Set(opts.map((o) => o.toLowerCase())).size !== opts.length)
+            fail("Opzioni duplicate");
+          outcomes = opts.map((label, i) => ({ id: `o${i}`, label }));
+        } else {
+          line = action.line;
+          if (line === void 0 || line < 0 || Math.abs(line % 1 - 0.5) > 1e-9)
+            fail("La linea deve finire in .5 (es. 2.5), cos\xEC non c'\xE8 pareggio");
+          outcomes = [
+            { id: "over", label: `Pi\xF9 di ${line}` },
+            { id: "under", label: `Meno di ${line}` }
+          ];
+          counter = 0;
+        }
+        s.markets.push({
+          id: action.marketId,
+          title,
+          kind: action.kind,
+          tag: action.tag?.trim() || void 0,
+          outcomes,
+          line,
+          counter,
+          createdBy: action.by,
+          createdAt: action.at,
+          closesAt: action.closesInMinutes !== void 0 ? action.at + action.closesInMinutes * 6e4 : void 0,
+          status: "open"
+        });
+        log(`${playerName(s, action.by)} ha aperto: \u201C${title}\u201D`);
+        break;
+      }
+      case "placeBet": {
+        const p = findPlayer(s, action.playerId);
+        const m = findMarket(s, action.marketId);
+        if (m.status !== "open") fail("Scommesse chiuse su questo mercato");
+        if (!m.outcomes.some((o) => o.id === action.outcomeId)) fail("Esito non valido");
+        if (!Number.isInteger(action.stake) || action.stake <= 0)
+          fail("La puntata deve essere un numero intero positivo");
+        if (action.stake > p.balance) fail("Fiches insufficienti");
+        const already = stakeOf(s, m.id, p.id);
+        if (already + action.stake > s.config.maxStakePerMarket)
+          fail(`Massimo ${s.config.maxStakePerMarket} fiches per mercato (ne hai gi\xE0 ${already})`);
+        if (s.bets.some((b) => b.id === action.betId)) fail("Puntata duplicata");
+        p.balance -= action.stake;
+        s.bets.push({
+          id: action.betId,
+          marketId: m.id,
+          playerId: p.id,
+          outcomeId: action.outcomeId,
+          stake: action.stake,
+          at: action.at
+        });
+        log(
+          s.config.hiddenBets ? `${p.name} ha puntato \u2014 ${m.title}` : `${p.name} punta ${action.stake} su \u201C${resultLabel(m, action.outcomeId)}\u201D \u2014 ${m.title}`
+        );
+        break;
+      }
+      case "cancelBet": {
+        const idx = s.bets.findIndex((b) => b.id === action.betId);
+        if (idx < 0) fail("Puntata non trovata");
+        const bet = s.bets[idx];
+        if (bet.playerId !== action.playerId) fail("Non \xE8 una tua puntata");
+        const m = findMarket(s, bet.marketId);
+        if (m.status !== "open") fail("Il mercato \xE8 chiuso, non puoi ritirare");
+        findPlayer(s, bet.playerId).balance += bet.stake;
+        s.bets.splice(idx, 1);
+        log(
+          s.config.hiddenBets ? `${playerName(s, bet.playerId)} ritira una puntata \u2014 ${m.title}` : `${playerName(s, bet.playerId)} ritira ${bet.stake} fiches \u2014 ${m.title}`
+        );
+        break;
+      }
+      case "deleteMarket": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (m.status !== "open") fail("Si pu\xF2 cancellare solo un mercato aperto");
+        if (s.bets.some((b) => b.marketId === m.id))
+          fail("Ci sono gi\xE0 puntate: ritiratele prima o annulla il mercato");
+        s.markets = s.markets.filter((x) => x.id !== m.id);
+        log(`${playerName(s, action.by)} cancella: \u201C${m.title}\u201D`);
+        break;
+      }
+      case "lockMarket": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (m.status !== "open") fail("Il mercato non \xE8 aperto");
+        m.status = "locked";
+        log(`${playerName(s, action.by)} chiude le scommesse \u2014 ${m.title}`);
+        break;
+      }
+      case "bumpCounter": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (m.kind !== "overunder") fail("Solo i mercati over/under hanno un contatore");
+        if (m.status === "resolved" || m.status === "void") fail("Mercato gi\xE0 chiuso");
+        if (!Number.isInteger(action.delta) || action.delta === 0) fail("Incremento non valido");
+        if (m.status === "open") m.status = "locked";
+        m.counter = Math.max(0, (m.counter ?? 0) + action.delta);
+        m.proposal = void 0;
+        log(`${playerName(s, action.by)}: ${m.title} \u2192 ${m.counter}`);
+        break;
+      }
+      case "proposeResult": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (m.status === "resolved" || m.status === "void") fail("Mercato gi\xE0 chiuso");
+        if (action.result !== VOID && !m.outcomes.some((o) => o.id === action.result))
+          fail("Esito non valido");
+        m.status = "locked";
+        m.proposal = { result: action.result, by: action.by, approvals: [action.by] };
+        log(`${playerName(s, action.by)} propone \u201C${resultLabel(m, action.result)}\u201D \u2014 ${m.title}`);
+        maybeSettle(s, m, action.at);
+        break;
+      }
+      case "approveResult": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (!m.proposal) fail("Nessun risultato da confermare");
+        if (m.proposal.approvals.includes(action.by)) fail("Hai gi\xE0 confermato");
+        m.proposal.approvals.push(action.by);
+        log(`${playerName(s, action.by)} conferma \u2014 ${m.title}`);
+        maybeSettle(s, m, action.at);
+        break;
+      }
+      case "rejectResult": {
+        findPlayer(s, action.by);
+        const m = findMarket(s, action.marketId);
+        if (!m.proposal) fail("Nessun risultato da contestare");
+        m.proposal = void 0;
+        log(`${playerName(s, action.by)} contesta il risultato \u2014 ${m.title}`);
+        break;
+      }
+      default: {
+        const _exhaustive = action;
+        fail(`Azione sconosciuta: ${JSON.stringify(_exhaustive)}`);
+      }
+    }
+    s.version += 1;
+    return s;
+  }
+  function stakeOf(s, marketId, playerId) {
+    return s.bets.filter((b) => b.marketId === marketId && b.playerId === playerId).reduce((t, b) => t + b.stake, 0);
+  }
+  function poolsOf(s, m) {
+    const pools = {};
+    for (const o of m.outcomes) pools[o.id] = s.config.houseSeedPerOutcome;
+    for (const b of s.bets) if (b.marketId === m.id) pools[b.outcomeId] += b.stake;
+    return pools;
+  }
+  function oddsOf(s, m) {
+    const pools = poolsOf(s, m);
+    const total = Object.values(pools).reduce((a, b) => a + b, 0);
+    return m.outcomes.map((o) => ({
+      outcome: o,
+      pool: pools[o.id],
+      odds: pools[o.id] > 0 ? round2(total / pools[o.id]) : null,
+      share: total > 0 ? pools[o.id] / total : 0
+    }));
+  }
+  function previewPayout(s, m, outcomeId, stake) {
+    const pools = poolsOf(s, m);
+    const total = Object.values(pools).reduce((a, b) => a + b, 0) + stake;
+    const winPool = pools[outcomeId] + stake;
+    return winPool > 0 ? Math.floor(stake * total / winPool) : 0;
+  }
+  function computePayouts(s, m, result) {
+    const bets = s.bets.filter((b) => b.marketId === m.id);
+    const out = {};
+    const add = (p, v) => out[p] = (out[p] ?? 0) + v;
+    const pools = poolsOf(s, m);
+    const total = Object.values(pools).reduce((a, b) => a + b, 0);
+    const winPool = result === VOID ? 0 : pools[result] ?? 0;
+    if (result === VOID || winPool === 0) {
+      for (const b of bets) add(b.playerId, b.stake);
+      return out;
+    }
+    const byPlayer = {};
+    for (const b of bets) if (b.outcomeId === result) byPlayer[b.playerId] = (byPlayer[b.playerId] ?? 0) + b.stake;
+    for (const [pid, stake] of Object.entries(byPlayer)) add(pid, Math.floor(stake * total / winPool));
+    return out;
+  }
+  function maybeSettle(s, m, at) {
+    const p = m.proposal;
+    if (!p) return;
+    const needed = Math.min(s.config.quorum, s.players.length);
+    if (p.approvals.length < needed) return;
+    const payouts = computePayouts(s, m, p.result);
+    for (const [pid, amount] of Object.entries(payouts)) findPlayer(s, pid).balance += amount;
+    m.payouts = payouts;
+    m.result = p.result;
+    m.status = p.result === VOID ? "void" : "resolved";
+    m.proposal = void 0;
+    const winners = Object.entries(payouts).filter(([, v]) => v > 0).map(([pid, v]) => `${playerName(s, pid)} +${v}`).join(", ");
+    s.log.push({
+      at,
+      text: p.result === VOID ? `Annullato, puntate rimborsate \u2014 ${m.title}` : `\u2705 ${m.title}: \u201C${resultLabel(m, p.result)}\u201D. ${winners || "Nessun vincitore, vince il banco"}`
+    });
+  }
+  function suggestedResult(m) {
+    if (m.kind !== "overunder" || m.line === void 0) return void 0;
+    return (m.counter ?? 0) > m.line ? "over" : "under";
+  }
+  function leaderboard(s) {
+    const pending = new Set(
+      s.markets.filter((m) => m.status === "open" || m.status === "locked").map((m) => m.id)
+    );
+    return s.players.map((p) => {
+      const atStake = s.bets.filter((b) => b.playerId === p.id && pending.has(b.marketId)).reduce((t, b) => t + b.stake, 0);
+      return {
+        player: p,
+        balance: p.balance,
+        atStake,
+        profit: p.balance + atStake - s.config.startingBalance
+      };
+    }).sort((a, b) => b.balance + b.atStake - (a.balance + a.atStake));
+  }
+  function round2(n) {
+    return Math.round(n * 100) / 100;
+  }
+  var norm = (x) => x.trim().toLocaleLowerCase("it").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function findPlayerByName(s, name) {
+    const n = norm(name);
+    if (!n) return void 0;
+    return s.players.find((p) => norm(p.name) === n);
+  }
+  function privateArea(s, playerId) {
+    const player = findPlayer(s, playerId);
+    const lb = leaderboard(s);
+    const mine = s.bets.filter((b) => b.playerId === playerId);
+    const byMarket = new Map(s.markets.map((m) => [m.id, m]));
+    const openBets = [];
+    const grouped = /* @__PURE__ */ new Map();
+    for (const b of mine) {
+      const m = byMarket.get(b.marketId);
+      if (!m || m.status !== "open" && m.status !== "locked") continue;
+      const k = `${b.marketId}|${b.outcomeId}`;
+      grouped.set(k, (grouped.get(k) ?? 0) + b.stake);
+    }
+    for (const [k, stake] of grouped) {
+      const [mid, oid] = k.split("|");
+      const m = byMarket.get(mid);
+      const pools = poolsOf(s, m);
+      const total = Object.values(pools).reduce((a, b) => a + b, 0);
+      openBets.push({
+        market: m,
+        outcome: m.outcomes.find((o) => o.id === oid),
+        stake,
+        potential: pools[oid] > 0 ? Math.floor(stake * total / pools[oid]) : 0
+      });
+    }
+    const settled = s.markets.filter((m) => (m.status === "resolved" || m.status === "void") && mine.some((b) => b.marketId === m.id)).map((m) => {
+      const staked = mine.filter((b) => b.marketId === m.id).reduce((t, b) => t + b.stake, 0);
+      const payout = m.payouts?.[playerId] ?? 0;
+      return { market: m, staked, payout, net: payout - staked };
+    });
+    return {
+      player,
+      rank: lb.findIndex((r) => r.player.id === playerId) + 1,
+      of: lb.length,
+      openBets,
+      settled,
+      toConfirm: s.markets.filter((m) => m.proposal && !m.proposal.approvals.includes(playerId)),
+      notBetYet: s.markets.filter((m) => m.status === "open" && !mine.some((b) => b.marketId === m.id))
+    };
+  }
+  function visibleBets(s, marketId, viewerId) {
+    const m = findMarket(s, marketId);
+    const bets = s.bets.filter((b) => b.marketId === marketId);
+    const revealed = !s.config.hiddenBets || m.status === "resolved" || m.status === "void";
+    return revealed ? bets : bets.filter((b) => b.playerId === viewerId);
+  }
+
+  // src/lib/serata-pack.ts
+  var TAGS = ["Arrivo", "A tavola", "Argomenti", "Dolce e saluti", "Voto finale"];
+  function serataPack(guests, players) {
+    const G = guests;
+    const GN = [...guests, "Nessuno"];
+    const ALL = [...guests, ...players];
+    const has = (n) => guests.includes(n);
+    const items = [
+      // ── Arrivo
+      { tag: "Arrivo", kind: "yesno", title: "Gli ospiti arrivano con pi\xF9 di 10 minuti di ritardo?" },
+      { tag: "Arrivo", kind: "choice", title: "Cosa portano gli ospiti?", options: ["Dolce", "Vino o bottiglia", "Fiori o pianta", "Altro", "Niente"] },
+      { tag: "Arrivo", kind: "choice", title: "Chi entra per primo in casa?", options: G.filter((g) => !["Angela", "Emidio"].includes(g)) },
+      { tag: "Arrivo", kind: "yesno", title: "Ai saluti c'\xE8 almeno un abbraccio (non solo strette di mano)?" },
+      has("Emidio") && { tag: "Arrivo", kind: "yesno", title: "Emidio fa fare il giro della casa?" },
+      { tag: "Arrivo", kind: "yesno", title: "Qualcuno commenta l'arredamento, un quadro o un mobile?" },
+      { tag: "Arrivo", kind: "yesno", title: "Qualcuno sbaglia il nome di qualcun altro?" },
+      { tag: "Arrivo", kind: "yesno", title: "Qualcuno d\xE0 del Lei a qualcun altro?" },
+      { tag: "Arrivo", kind: "yesno", title: "Si sta in piedi pi\xF9 di 20 minuti prima di sedersi a tavola?" },
+      // ── A tavola
+      { tag: "A tavola", kind: "choice", title: "Chi si siede a capotavola?", options: ["Emidio", "Angela", "Alessandro", "Un altro", "Nessuno (tavolo senza capo)"].filter((o) => !o.match(/^[A-Z][a-z]+$/) || has(o)) },
+      { tag: "A tavola", kind: "yesno", title: "Antonella e Daniela sono sedute vicine?" },
+      { tag: "A tavola", kind: "choice", title: "Chi fa i complimenti al cibo per primo?", options: GN },
+      has("Angela") && { tag: "A tavola", kind: "yesno", title: "Angela si scusa per il cibo (\u201C\xE8 venuto un po' cos\xEC\u2026\u201D) anche se \xE8 buonissimo?" },
+      has("Angela") && { tag: "A tavola", kind: "overunder", title: "Quante volte Angela chiede \u201Cne vuoi ancora?\u201D", line: 4.5 },
+      { tag: "A tavola", kind: "yesno", title: "Qualcuno chiede la ricetta?" },
+      { tag: "A tavola", kind: "yesno", title: "Qualcuno rifiuta il bis e poi lo prende lo stesso?" },
+      { tag: "A tavola", kind: "yesno", title: "Qualcuno dice di essere a dieta?" },
+      { tag: "A tavola", kind: "overunder", title: "Quanti piatti o vassoi passano di mano in mano?", line: 6.5 },
+      { tag: "A tavola", kind: "overunder", title: "Quante bottiglie di vino si aprono?", line: 2.5 },
+      { tag: "A tavola", kind: "yesno", title: "Si rovescia un bicchiere o si macchia la tovaglia?" },
+      { tag: "A tavola", kind: "yesno", title: "Qualcuno si porta a casa gli avanzi?" },
+      { tag: "A tavola", kind: "overunder", title: "Quanti brindisi?", line: 1.5 },
+      { tag: "A tavola", kind: "choice", title: "Chi propone il primo brindisi?", options: ALL },
+      // ── Argomenti
+      { tag: "Argomenti", kind: "choice", title: "Primo argomento serio dopo i convenevoli", options: ["Lavoro", "Daniele ed Ele", "Casa e famiglia", "Viaggi", "Attualit\xE0 o politica", "Cibo"] },
+      { tag: "Argomenti", kind: "yesno", title: "Alessandro ed Emidio scoprono una passione in comune?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si scopre una conoscenza in comune (persona, paese, posto di lavoro)?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si parla di Daniele ed Ele come se non fossero a tavola?" },
+      { tag: "Argomenti", kind: "yesno", title: "Qualcuno chiede \u201Ce voi due, progetti?\u201D" },
+      { tag: "Argomenti", kind: "yesno", title: "Esce l'argomento casa (andare a vivere insieme, affitti, mutui)?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si finisce a parlare di come vi siete conosciuti?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si parla di matrimonio (anche per scherzo)?" },
+      { tag: "Argomenti", kind: "choice", title: "Chi nomina per primo il matrimonio?", options: GN },
+      { tag: "Argomenti", kind: "yesno", title: "Si parla di nipoti?" },
+      { tag: "Argomenti", kind: "yesno", title: "Qualcuno chiede a Fra se \xE8 fidanzato?" },
+      { tag: "Argomenti", kind: "choice", title: "Chi tira fuori per primo il telefono per mostrare delle foto?", options: GN },
+      { tag: "Argomenti", kind: "yesno", title: "Escono foto di Daniele o Ele da piccoli?" },
+      { tag: "Argomenti", kind: "choice", title: "Chi racconta il primo aneddoto imbarazzante?", options: GN },
+      { tag: "Argomenti", kind: "choice", title: "Su chi \xE8 il primo aneddoto imbarazzante?", options: [...players, "Nessuno"] },
+      { tag: "Argomenti", kind: "overunder", title: "Quante volte si dice \u201Cche bravi ragazzi\u201D o simili?", line: 1.5 },
+      { tag: "Argomenti", kind: "overunder", title: "Quante volte qualcuno dice \u201Ca casa nostra invece\u2026\u201D?", line: 1.5 },
+      { tag: "Argomenti", kind: "overunder", title: "Quante volte qualcuno dice \u201Cai miei tempi\u201D o \u201Cuna volta\u2026\u201D?", line: 1.5 },
+      { tag: "Argomenti", kind: "yesno", title: "Qualcuno parla del proprio lavoro per pi\xF9 di 5 minuti di fila?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si parla di calcio?" },
+      { tag: "Argomenti", kind: "yesno", title: "Si parla di politica?" },
+      { tag: "Argomenti", kind: "yesno", title: "C'\xE8 un silenzio imbarazzante di pi\xF9 di 5 secondi?" },
+      { tag: "Argomenti", kind: "yesno", title: "Qualcuno cerca qualcosa su Google per risolvere una discussione?" },
+      { tag: "Argomenti", kind: "yesno", title: "Qualcuno piange (di commozione o dal ridere)?" },
+      // ── Dolce e saluti
+      { tag: "Dolce e saluti", kind: "yesno", title: "Qualcuno dice \u201Cio non ce la faccio pi\xF9\u201D e poi mangia il dolce?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Qualcuno rifiuta il caff\xE8 perch\xE9 \u201Cpoi non dormo\u201D?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Escono amaro, limoncello o grappa?" },
+      { tag: "Dolce e saluti", kind: "choice", title: "Chi si offre per primo di aiutare a sparecchiare?", options: GN },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Si fa una foto di gruppo?" },
+      { tag: "Dolce e saluti", kind: "choice", title: "Chi dice per primo \u201Cdovremmo rifarlo\u201D?", options: GN },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Si dice \u201Cla prossima volta da noi\u201D?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Si fissa gi\xE0 una data per la prossima volta?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Qualcuno propone una vacanza o una gita insieme?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Qualcuno si scambia il numero di telefono?" },
+      { tag: "Dolce e saluti", kind: "choice", title: "A che ora se ne vanno gli ospiti?", options: ["Prima delle 23", "Tra le 23 e mezzanotte", "Dopo mezzanotte"] },
+      { tag: "Dolce e saluti", kind: "overunder", title: "Quanti minuti dura il saluto sulla porta? (+1 ogni minuto)", line: 9.5 },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Qualcuno torna indietro perch\xE9 ha dimenticato qualcosa?" },
+      { tag: "Dolce e saluti", kind: "yesno", title: "Arriva un messaggio di ringraziamento entro un'ora dai saluti?" },
+      // ── Voto finale (si decide a fine serata, a maggioranza tra voi)
+      { tag: "Voto finale", kind: "choice", title: "Chi ha parlato di pi\xF9?", options: G },
+      { tag: "Voto finale", kind: "choice", title: "Chi ha parlato di meno?", options: G },
+      { tag: "Voto finale", kind: "choice", title: "Chi ha fatto la battuta migliore?", options: ALL },
+      { tag: "Voto finale", kind: "choice", title: "Chi \xE8 l'ultimo ad alzarsi da tavola?", options: ALL },
+      { tag: "Voto finale", kind: "choice", title: "Chi \xE8 stato il pi\xF9 emozionato?", options: ALL }
+    ];
+    return items.filter((x) => !!x && (x.kind !== "choice" || x.options.length >= 2));
+  }
+  function livePack(guests) {
+    return [
+      { tag: "Live", kind: "yesno", title: "Questo aneddoto finisce con una risata generale?", minutes: 3 },
+      { tag: "Live", kind: "yesno", title: "Questo argomento dura pi\xF9 di 10 minuti?", minutes: 2 },
+      { tag: "Live", kind: "choice", title: "Chi cambia argomento per primo?", options: guests, minutes: 3 },
+      { tag: "Live", kind: "yesno", title: "Questa discussione si chiude con \u201Cognuno ha le sue idee\u201D?", minutes: 3 },
+      { tag: "Live", kind: "yesno", title: "Si parla di vacanze: qualcuno propone di farne una insieme?", minutes: 3 },
+      { tag: "Live", kind: "yesno", title: "Qualcuno tira fuori il telefono entro 5 minuti?", minutes: 2 }
+    ];
+  }
+  function toAction(item, by, at, minutes) {
+    return {
+      type: "createMarket",
+      at,
+      by,
+      marketId: newId("m_"),
+      title: item.title,
+      kind: item.kind,
+      tag: item.tag,
+      options: item.kind === "choice" ? item.options : void 0,
+      line: item.kind === "overunder" ? item.line : void 0,
+      closesInMinutes: minutes
+    };
+  }
+  function addSerataPack(state, at = Date.now()) {
+    const existing = new Set(state.markets.map((m) => m.title.toLowerCase()));
+    const items = serataPack(state.guests, state.players.map((p) => p.name)).filter(
+      (it) => !existing.has(it.title.toLowerCase())
+    );
+    return items.reduce((s, it) => applyAction(s, toAction(it, "system", at)), state);
+  }
+  function openLive(state, index, by, at = Date.now()) {
+    const item = livePack(state.guests)[index];
+    if (!item) throw new Error("Mercato live sconosciuto");
+    return applyAction(state, toAction(item, by, at, item.minutes));
+  }
+  return __toCommonJS(index_exports);
+})();
+</script>
+<script>
+{
+const E = FS;
+const KEY = "fanta-serata-v2"; // v2: nuova chiave, le partite delle bozze precedenti vengono ignorate
+try { localStorage.removeItem("fanta-serata-v1"); } catch (e) {}
+let st = null, me = null, tab = "io", filter = "open", sel = {}, hist = [], confirmReset = false, newKind = "yesno";
+let tagF = "";
+let draft = { title: "", options: "", line: "1.5", close: "" };
+const guests = () => (st && st.guests) || [];
+
+try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.st) { st = d.st; me = d.me; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ st, me })); } catch (e) {} };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const app = document.getElementById("app");
+const pname = (id) => id === "system" ? "Il banco" : (st.players.find((p) => p.id === id) || {}).name || "?";
+const olabel = (m, r) => r === E.VOID ? "Annullato" : (m.outcomes.find((o) => o.id === r) || {}).label || r;
+
+let tt;
+function toast(msg) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; clearTimeout(tt); tt = setTimeout(() => t.remove(), 2800);
+}
+
+function actFn(fn) {
+  try { const next = fn(st); hist.push(st); if (hist.length > 40) hist.shift(); st = next; save(); render(); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+function act(a) {
+  try {
+    const next = E.applyAction(st, { at: Date.now(), ...a });
+    hist.push(st); if (hist.length > 40) hist.shift();
+    st = next; save(); render(); return true;
+  } catch (e) { toast(e.message); return false; }
+}
+
+// ───────── Setup ─────────
+function setupView() {
+  return `<section class="hero"><div class="wrap">
+    <h1>Fanta Serata</h1>
+    <p>Fiches finte, scommesse vostre: scrivete cosa pensate che succederà a cena e puntateci sopra. Chi ha più fiches a fine serata vince.</p>
+    <div class="steps">
+      <div><b>1</b>Scrivete i mercati prima di cena.</div>
+      <div><b>2</b>Puntate prima che succeda.</div>
+      <div><b>3</b>Quando succede, uno propone l'esito e un altro conferma.</div>
+    </div></div></section>
+  <main><div class="wrap">
+    <form id="setup">
+      <h2>Chi gioca</h2>
+      <div class="two">
+        <label>Giocatore 1<input name="p1" value="Daniele" required></label>
+        <label>Giocatore 2<input name="p2" value="Fra" required></label>
+        <label>Giocatore 3<input name="p3" value="Ele"></label>
+      </div>
+      <h2>Chi c'è a cena</h2>
+      <label>Ospiti su cui scommettere, uno per riga<textarea name="guests" rows="5">Angela\nEmidio\nAlessandro\nDaniela\nAntonella</textarea></label>
+      <p class="note">Servono per creare al volo i mercati “Chi…?”. Potete aggiungere o togliere nomi.</p>
+      <label class="tog"><input type="checkbox" name="pack" checked> <span><b>Carica i mercati pronti</b><br><span class="note">Una sessantina, divisi per momento della serata. Quelli che non vi piacciono li cancellate.</span></span></label>
+      <label class="tog"><input type="checkbox" name="hidden" checked> <span><b>Puntate segrete</b><br><span class="note">Ognuno vede solo le sue finché il mercato non è deciso, poi si scopre tutto. Le quote restano visibili.</span></span></label>
+      <details><summary>Regole avanzate</summary>
+        <div class="two">
+          <label>Fiches iniziali<input name="start" type="number" inputmode="numeric" value="1000" min="100"></label>
+          <label>Massimo per mercato<input name="max" type="number" inputmode="numeric" value="300" min="10"></label>
+          <label>Fiches del banco per esito<input name="seed" type="number" inputmode="numeric" value="50" min="0"></label>
+        </div>
+        <p class="note">Il banco mette qualche fiche su ogni esito: così le quote partono sensate e chi scommette controcorrente può vincere anche se è da solo.</p>
+      </details>
+      <button class="go">Crea la partita</button>
+    </form>
+  </div></main>`;
+}
+
+// ───────── Mercati pronti ─────────
+function packBox() {
+  // Solo se la partita non ha ancora mercati del banco: così non ripropone quelli che avete cancellato.
+  if (st.markets.some((m) => m.createdBy === "system")) return "";
+  const missing = E.serataPack(guests(), st.players.map((p) => p.name)).filter((it) => !st.markets.some((m) => m.title.toLowerCase() === it.title.toLowerCase())).length;
+  if (!missing) return "";
+  return `<div class="packbox"><div><b>${missing} mercati pronti da caricare</b><span class="note">Divisi per momento della serata. Quelli che non vi piacciono li cancellate.</span></div>
+    <button class="go" style="width:auto" data-loadpack>Carica</button></div>`;
+}
+
+// ───────── Mercati ─────────
+function marketCard(m) {
+  const odds = E.oddsOf(st, m);
+  const open = m.status === "open";
+  const final = m.status === "resolved" || m.status === "void";
+  const s = sel[m.id] || {};
+  const mineByO = {};
+  st.bets.filter((b) => b.marketId === m.id && b.playerId === me).forEach((b) => mineByO[b.outcomeId] = (mineByO[b.outcomeId] || 0) + b.stake);
+  const kind = { yesno: "Sì / No", choice: "Scelta", overunder: "Over / Under" }[m.kind];
+  let status = { open: "Scommesse aperte", locked: "Scommesse chiuse", resolved: "Deciso", void: "Annullato" }[m.status];
+  if (open && m.closesAt) status += ` · chiude tra ${Math.max(1, Math.ceil((m.closesAt - Date.now()) / 60000))} min`;
+  const sug = E.suggestedResult(m);
+
+  const rows = odds.map((r) => `<button class="row ${s.o === r.outcome.id ? "sel" : ""} ${m.result === r.outcome.id ? "win" : ""}" data-pick="${m.id}|${r.outcome.id}" ${open ? "" : "disabled"}>
+      <span class="bar" style="width:${(r.share * 100).toFixed(1)}%"></span>
+      <span class="lab">${esc(r.outcome.label)}</span>
+      ${mineByO[r.outcome.id] ? `<em>tu ${mineByO[r.outcome.id]}</em>` : ""}
+      <span class="q">${r.odds ? "×" + r.odds.toFixed(2) : "—"}</span></button>`).join("");
+
+  const counter = m.kind === "overunder" ? `<div class="counter">
+      <button data-bump="${m.id}|-1" ${final ? "disabled" : ""} aria-label="meno uno">−</button>
+      <strong>${m.counter}</strong>
+      <button data-bump="${m.id}|1" ${final ? "disabled" : ""} aria-label="più uno">+</button>
+      <span class="note">linea ${m.line}${open ? " · il primo + chiude le puntate" : ""}</span></div>` : "";
+
+  let bet = "";
+  if (open && s.o) {
+    const stake = s.s || 50;
+    bet = `<div class="bet">
+      <div class="stakes">${[25, 50, 100, 200].map((v) => `<button type="button" data-stake="${m.id}|${v}">${v}</button>`).join("")}</div>
+      <input type="number" inputmode="numeric" min="1" value="${stake}" data-stakein="${m.id}" aria-label="Fiches da puntare">
+      <button class="go" data-bet="${m.id}">Punta su “${esc(olabel(m, s.o))}”</button>
+      <div class="prev" data-prev="${m.id}">${prevText(m, s.o, stake)}</div></div>`;
+  }
+
+  const myBets = st.bets.filter((b) => b.marketId === m.id && b.playerId === me);
+  const others = E.visibleBets(st, m.id, me).filter((b) => b.playerId !== me);
+  const otherTxt = others.length ? `<div class="mine note">${final ? "Chi ha puntato" : "Puntate degli altri"}: ${others.map((b) => `${esc(pname(b.playerId))} ${b.stake} su ${esc(olabel(m, b.outcomeId))}`).join(" · ")}</div>`
+    : (st.config.hiddenBets && !final && st.bets.some((b) => b.marketId === m.id && b.playerId !== me) ? `<div class="mine note">Altri hanno puntato: si scopre chi e cosa a mercato deciso.</div>` : "");
+  const mine = myBets.length && open ? `<div class="mine">Le tue puntate: ${myBets.map((b) => `<button data-cancel="${b.id}">${b.stake} su ${esc(olabel(m, b.outcomeId))} · ritira</button>`).join("")}</div>` : "";
+
+  let res = "";
+  if (final) {
+    const pays = Object.entries(m.payouts || {}).filter(([, v]) => v > 0);
+    res = `<div class="res"><div><span class="ok">Esito: ${esc(olabel(m, m.result))}</span></div>
+      <div>${m.status === "void" ? "Puntate rimborsate." : pays.length ? pays.map(([p, v]) => `${esc(pname(p))} +${v}`).join(" · ") : "Nessun vincitore: vince il banco."}</div></div>`;
+  } else if (m.proposal) {
+    const p = m.proposal, need = Math.min(st.config.quorum, st.players.length);
+    const iApproved = p.approvals.includes(me);
+    res = `<div class="res"><div><b>${esc(pname(p.by))}</b> dice: <b>${esc(olabel(m, p.result))}</b> (${p.approvals.length}/${need} conferme)</div>
+      <div class="btns">${iApproved ? `<span class="note">Serve la conferma di un altro giocatore.</span>` : `<button class="go" style="width:auto" data-approve="${m.id}">Confermo</button>`}
+      <button data-reject="${m.id}">Contesta</button></div></div>`;
+  } else {
+    res = `<div class="res">${open ? `<div class="btns"><button data-lock="${m.id}">Chiudi le puntate</button></div>` : ""}
+      <details><summary>È successo? Proponi l'esito</summary><div class="btns">
+      ${m.outcomes.map((o) => `<button data-propose="${m.id}|${o.id}">${esc(o.label)}${sug === o.id ? " ✓" : ""}</button>`).join("")}
+      <button data-propose="${m.id}|${E.VOID}" class="danger">Annulla mercato</button></div></details></div>`;
+  }
+
+  const canDel = open && !st.bets.some((b) => b.marketId === m.id);
+  return `<article class="card" data-card="${m.id}"><div class="meta"><span>${m.tag ? `<b>${esc(m.tag)}</b> · ` : ""}${kind}${m.createdBy === "system" ? "" : ` · di ${esc(pname(m.createdBy))}`}</span><span>${status}</span></div>
+    <h3>${esc(m.title)}</h3>${counter}<div class="odds">${rows}</div>${bet}${mine}${otherTxt}${res}
+    ${canDel ? `<div class="btns" style="margin-top:8px"><button class="danger" data-del="${m.id}" style="min-height:36px;font-size:14px">Cancella mercato</button></div>` : ""}</article>`;
+}
+
+function prevText(m, o, stake) {
+  stake = Math.floor(+stake);
+  if (!stake || stake < 1) return "Scegli quante fiches.";
+  const w = E.previewPayout(st, m, o, stake);
+  return `Se vince, incassi circa <b>${w}</b> (+${w - stake}). La quota si muove finché il mercato è aperto.`;
+}
+
+function marketsView() {
+  const tags = [...new Set(st.markets.map((m) => m.tag).filter(Boolean))];
+  if (st.markets.some((m) => m.createdBy !== "system")) tags.push("Vostri");
+  const byTag = (m) => !tagF || (tagF === "Vostri" ? m.createdBy !== "system" : m.tag === tagF);
+  const groups = { open: [], locked: [], done: [] };
+  st.markets.filter(byTag).forEach((m) => (m.status === "open" ? groups.open : m.status === "locked" ? groups.locked : groups.done).push(m));
+  groups.open.sort((a, b) => (a.closesAt || Infinity) - (b.closesAt || Infinity)); // i live in cima
+  groups.locked.sort((a, b) => (b.proposal ? 1 : 0) - (a.proposal ? 1 : 0));
+  groups.done.reverse();
+  const labels = { open: "Aperti", locked: "Da decidere", done: "Chiusi" };
+  const list = groups[filter];
+  const tagRow = tags.length > 1 ? `<div class="seg tagrow">${["", ...tags].map((t) => `<button class="${tagF === t ? "on" : ""}" data-tagf="${esc(t)}">${t ? esc(t) : "Tutti"}</button>`).join("")}</div>` : "";
+  return `${packBox()}${tagRow}<div class="seg">${Object.keys(groups).map((k) => `<button class="${filter === k ? "on" : ""}" data-filter="${k}">${labels[k]} ${groups[k].length}</button>`).join("")}</div>
+    ${list.length ? list.map(marketCard).join("") : (filter === "open" ? `<div class="empty"><p>Nessun mercato ancora. Scrivete voi cosa potrebbe succedere.</p><button class="go" style="width:auto" data-tab="nuovo">Scrivi il primo mercato</button></div>` : `<p class="empty">Niente qui per ora.</p>`)}`;
+}
+
+// ───────── Classifica ─────────
+function boardView() {
+  const lb = E.leaderboard(st);
+  const max = Math.max(1, ...lb.map((r) => r.balance + r.atStake));
+  return `<div class="lb">${lb.map((r, i) => `<div class="lbr">
+      <span class="pos">${i + 1}</span>
+      <div><b>${esc(r.player.name)}</b><div class="track"><div class="fill" style="width:${((r.balance + r.atStake) / max * 100).toFixed(1)}%"></div></div>
+      <span class="note">${r.balance} disponibili · ${r.atStake} in gioco</span></div>
+      <div class="tot">${r.balance + r.atStake}<small class="${r.profit >= 0 ? "ok" : "no"}">${r.profit >= 0 ? "+" : ""}${r.profit}</small></div></div>`).join("")}</div>
+    <section class="rules"><h2>Come funziona</h2><ul>
+      <li><b>Totalizzatore.</b> Tutte le puntate di un mercato vanno in un piatto. Chi indovina se lo divide in proporzione a quanto ha puntato.</li>
+      <li><b>Quote.</b> ×2.50 vuol dire che ogni fiche puntata ne rende 2,5 se vinci. Più gente punta su un esito, più la sua quota scende.</li>
+      <li><b>Banco.</b> Mette ${st.config.houseSeedPerOutcome} fiches su ogni esito, così anche chi va controcorrente da solo vince qualcosa.</li>
+      <li><b>Limiti.</b> Massimo ${st.config.maxStakePerMarket} fiches per mercato a testa: nessuno si gioca tutto in un colpo.</li>
+      <li><b>Chiusura.</b> Le puntate si chiudono a mano, a tempo, al primo conteggio di un over/under o quando qualcuno propone un esito.</li>
+      <li><b>Arbitri.</b> Un esito vale solo se lo confermano ${st.config.quorum} giocatori diversi. In caso di dubbio: annulla e rimborsa.</li>
+    </ul></section>`;
+}
+
+// ───────── Nuovo mercato ─────────
+function newView() {
+  const n = st.markets.filter((m) => m.status === "open").length;
+  const all = guests().concat(st.players.map((p) => p.name));
+  return `${packBox()}<form id="newm">
+    <label>Cosa potrebbe succedere?<input name="title" value="${esc(draft.title)}" placeholder="Scrivi la domanda" required autocomplete="off"></label>
+    <div class="seg" role="group" aria-label="Tipo">${[["yesno", "Sì / No"], ["who", "Chi…?"], ["choice", "Scelta libera"], ["overunder", "Quante volte"]].map(([k, l]) => `<button type="button" class="${newKind === k ? "on" : ""}" data-kind="${k}">${l}</button>`).join("")}</div>
+    ${newKind === "who" ? `<fieldset class="pick"><legend>Tra chi? (2–6)</legend>${all.map((g) => `<label><input type="checkbox" name="who" value="${esc(g)}" ${guests().includes(g) && guests().length <= 6 ? "checked" : ""}> ${esc(g)}</label>`).join("")}<label><input type="checkbox" name="who" value="Nessuno"> Nessuno</label></fieldset>` : ""}
+    ${newKind === "choice" ? `<label>Opzioni, una per riga (2–6)<textarea name="options" rows="4">${esc(draft.options)}</textarea></label>` : ""}
+    ${newKind === "overunder" ? `<label>Linea: “più o meno di…” (deve finire in ,5)<input name="line" type="number" step="1" inputmode="decimal" value="${esc(draft.line)}"></label><p class="note">Durante la cena contate con + e −. Il primo conteggio chiude le puntate.</p>` : ""}
+    <label>Chiusura automatica<select name="close">${[["", "Nessuna, la chiudiamo noi"], ["3", "Tra 3 minuti"], ["5", "Tra 5 minuti"], ["10", "Tra 10 minuti"], ["30", "Tra 30 minuti"]].map(([v, l]) => `<option value="${v}" ${draft.close === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <button class="go">Aggiungi mercato</button>
+    <p class="note">${n} mercat${n === 1 ? "o aperto" : "i aperti"}. Dopo aver aggiunto resti qui, così ne scrivete tanti di fila.</p>
+  </form>
+  <section class="rules"><h2>Live, da aprire al momento</h2>
+    <p class="note">Si chiudono da soli dopo 2–3 minuti. Toccane uno quando a tavola parte la situazione giusta.</p>
+    ${E.livePack(guests()).map((l, i) => `<button class="link" data-live="${i}">${esc(l.title)} <span class="note">· ${l.minutes} min</span></button>`).join("")}
+  </section>
+  <section class="rules"><h2>Come scrivere un buon mercato</h2><ul>
+    <li><b>Verificabile.</b> Deve essere chiaro a tutti e tre se è successo o no. “Emidio parla di lavoro per più di 5 minuti” meglio di “Emidio è nervoso”.</li>
+    <li><b>Incerto.</b> I migliori sono quelli su cui non siete d'accordo: se tutti puntate uguale, nessuno guadagna.</li>
+    <li><b>Definite i dettagli prima.</b> Conta anche se lo dice per scherzo? Vale anche dopo cena? Scrivetelo nella domanda.</li>
+    <li><b>Cose ripetute → “Quante volte”.</b> Brindisi, bicchieri, una frase tormentone: scegliete una linea che vi sembra a metà strada.</li>
+    <li><b>Chi scrive non decide.</b> Gli esiti li conferma sempre un secondo giocatore.</li>
+  </ul></section>`;
+}
+
+// ───────── Diario ─────────
+function logView() {
+  const t = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  return `<ul class="log">${st.log.slice().reverse().map((l) => `<li><time>${t(l.at)}</time>${esc(l.text)}</li>`).join("") || "<li>Ancora niente.</li>"}</ul>
+    <div class="res" style="margin-top:24px"><div class="btns">
+    ${confirmReset ? `<span>Cancellare tutta la partita?</span><button class="danger" data-reset="yes">Sì, cancella</button><button data-reset="no">No</button>` : `<button class="danger" data-reset="ask">Ricomincia da capo</button>`}
+    </div></div>`;
+}
+
+// ───────── Accesso ─────────
+function loginView() {
+  return `<section class="hero"><div class="wrap">
+    <h1>Fanta Serata</h1>
+    <p>Scrivi il tuo nome per entrare nella tua area. Le tue puntate le vedi solo tu.</p>
+    <form id="login" class="loginf">
+      <input name="name" placeholder="Il tuo nome" autocomplete="off" autocapitalize="words" aria-label="Il tuo nome" required>
+      <button class="go gold">Entra</button>
+    </form></div></section>
+  <main><div class="wrap"><p class="note">Partita ${esc(st.code)} · ${st.players.length} giocatori · ${st.markets.length} mercati</p></div></main>`;
+}
+
+// ───────── La mia area ─────────
+function ioView() {
+  const a = E.privateArea(st, me);
+  const net = a.settled.reduce((t, x) => t + x.net, 0);
+  const atStake = a.openBets.reduce((t, x) => t + x.stake, 0);
+  const goTo = (m, label) => `<button class="link" data-goto="${m.id}">${label}</button>`;
+  return `${packBox()}<section class="mine-hero">
+      <div><span class="note">Disponibili</span><strong>${a.player.balance}</strong></div>
+      <div><span class="note">In gioco</span><strong>${atStake}</strong></div>
+      <div><span class="note">Posizione</span><strong>${a.rank}°<small>/${a.of}</small></strong></div>
+      <div><span class="note">Bilancio</span><strong class="${net >= 0 ? "ok" : "no"}">${net >= 0 ? "+" : ""}${net}</strong></div>
+    </section>
+    ${a.toConfirm.length ? `<h2 class="sec">Da confermare</h2>${a.toConfirm.map((m) => `<div class="item"><div><b>${esc(m.title)}</b><span class="note">${esc(pname(m.proposal.by))} dice: ${esc(olabel(m, m.proposal.result))}</span></div>
+      <div class="btns"><button class="go" style="width:auto" data-approve="${m.id}">Confermo</button><button data-reject="${m.id}">Contesta</button></div></div>`).join("")}` : ""}
+    <h2 class="sec">Le mie puntate aperte</h2>
+    ${a.openBets.length ? a.openBets.map((b) => `<div class="item"><div><b>${esc(b.market.title)}</b><span class="note">${b.stake} su “${esc(b.outcome.label)}” · ${b.market.status === "open" ? "aperto" : "chiuso, in attesa"}</span></div><div class="pot">→ ${b.potential}</div></div>`).join("") : `<p class="note">Nessuna puntata in corso.</p>`}
+    ${a.notBetYet.length ? `<h2 class="sec">Non hai ancora puntato su</h2>${a.notBetYet.map((m) => goTo(m, esc(m.title))).join("")}` : ""}
+    ${a.settled.length ? `<h2 class="sec">Risultati</h2>${a.settled.slice().reverse().map((x) => `<div class="item"><div><b>${esc(x.market.title)}</b><span class="note">Esito: ${esc(olabel(x.market, x.market.result))} · puntate ${x.staked}</span></div><div class="pot ${x.net >= 0 ? "ok" : "no"}">${x.net >= 0 ? "+" : ""}${x.net}</div></div>`).join("")}` : ""}`;
+}
+
+// ───────── Render ─────────
+function render() {
+  if (!st) { app.innerHTML = setupView(); return; }
+  const cur = st.players.find((p) => p.id === me);
+  if (!cur) { me = null; app.innerHTML = loginView(); return; }
+  const pendingForMe = st.markets.filter((m) => m.proposal && !m.proposal.approvals.includes(me)).length;
+  app.innerHTML = `<header class="top"><div class="wrap">
+      <div class="brand"><h1>Ciao ${esc(cur.name)}</h1><button class="chip" data-logout>Esci</button></div>
+      <p class="turn"><b class="gold-t">${cur.balance}</b> fiches${pendingForMe ? ` · ${pendingForMe} esit${pendingForMe > 1 ? "i" : "o"} da confermare` : ""}</p>
+    </div></header>
+    <nav class="tabs"><div class="wrap">${[["io", "La mia area"], ["mercati", "Mercati"], ["classifica", "Classifica"], ["nuovo", "Nuovo"], ["diario", "Diario"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div></nav>
+    <main><div class="wrap">${tab === "io" ? ioView() : tab === "mercati" ? marketsView() : tab === "classifica" ? boardView() : tab === "nuovo" ? newView() : logView()}</div></main>
+    <div class="bottombar"><div class="wrap"><span class="note">Passi il telefono? Premi Esci.</span>${hist.length ? `<button data-undo style="flex:none">↶ Annulla</button>` : ""}</div></div>`;
+}
+
+// ───────── Eventi ─────────
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if ("logout" in d) { me = null; hist = []; sel = {}; save(); render(); window.scrollTo(0, 0); }
+  else if (d.goto) { tab = "mercati"; filter = "open"; render(); const el = document.querySelector(`[data-card="${d.goto}"]`); if (el) el.scrollIntoView({ block: "start" }); }
+  else if (d.tab) { tab = d.tab; confirmReset = false; render(); window.scrollTo(0, 0); }
+  else if (d.filter) { filter = d.filter; render(); }
+  else if ("loadpack" in d) { const before = st.markets.length; if (actFn((s) => E.addSerataPack(s, Date.now()))) { tab = "mercati"; filter = "open"; tagF = ""; render(); window.scrollTo(0, 0); toast(`Caricati ${st.markets.length - before} mercati`); } }
+  else if (d.tagf !== undefined) { tagF = d.tagf; render(); }
+  else if (d.live) { if (actFn((s) => E.openLive(s, +d.live, me, Date.now()))) { tab = "mercati"; filter = "open"; tagF = ""; render(); window.scrollTo(0, 0); toast("Mercato live aperto"); } }
+  else if (d.pick) { const [m, o] = d.pick.split("|"); sel[m] = sel[m] && sel[m].o === o ? {} : { o, s: (sel[m] || {}).s || 50 }; render(); }
+  else if (d.stake) { const [m, v] = d.stake.split("|"); sel[m].s = +v; render(); }
+  else if (d.bet) {
+    const m = d.bet, s = sel[m];
+    if (act({ type: "placeBet", betId: E.newId("b_"), playerId: me, marketId: m, outcomeId: s.o, stake: Math.floor(+s.s) })) { delete sel[m]; render(); toast("Puntata fatta"); }
+  }
+  else if (d.cancel) act({ type: "cancelBet", betId: d.cancel, playerId: me });
+  else if (d.del) act({ type: "deleteMarket", marketId: d.del, by: me });
+  else if (d.lock) act({ type: "lockMarket", marketId: d.lock, by: me });
+  else if (d.bump) { const [m, v] = d.bump.split("|"); act({ type: "bumpCounter", marketId: m, by: me, delta: +v }); }
+  else if (d.propose) { const [m, r] = d.propose.split("|"); act({ type: "proposeResult", marketId: m, by: me, result: r }); }
+  else if (d.approve) act({ type: "approveResult", marketId: d.approve, by: me });
+  else if (d.reject) act({ type: "rejectResult", marketId: d.reject, by: me });
+  else if (d.kind) { newKind = d.kind; render(); }
+  else if ("undo" in d) { if (hist.length) { st = hist.pop(); save(); render(); toast("Azione annullata"); } }
+  else if (d.reset) {
+    if (d.reset === "ask") confirmReset = true;
+    else if (d.reset === "yes") { st = null; me = null; hist = []; sel = {}; confirmReset = false; tab = "mercati"; save(); }
+    else confirmReset = false;
+    render();
+  }
+});
+
+document.addEventListener("input", (ev) => {
+  const nm = ev.target.name;
+  if (ev.target.form && ev.target.form.id === "newm" && nm in draft) draft[nm] = ev.target.value;
+  const m = ev.target.dataset && ev.target.dataset.stakein; if (!m || !sel[m]) return;
+  sel[m].s = ev.target.value;
+  const mk = st.markets.find((x) => x.id === m);
+  const p = document.querySelector(`[data-prev="${m}"]`); if (p) p.innerHTML = prevText(mk, sel[m].o, ev.target.value);
+});
+
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  if (ev.target.id === "setup") {
+    try {
+      let s = E.createGame(undefined, { startingBalance: +f.get("start") || 1000, maxStakePerMarket: +f.get("max") || 300, houseSeedPerOutcome: Math.max(0, +f.get("seed") || 0), hiddenBets: !!f.get("hidden") }, String(f.get("guests") || "").split("\n"));
+      const now = Date.now();
+      ["p1", "p2", "p3"].map((k) => String(f.get(k) || "").trim()).filter(Boolean).forEach((name, i) => {
+        s = E.applyAction(s, { type: "join", at: now, playerId: "p" + i, name });
+      });
+      if (f.get("pack")) s = E.addSerataPack(s, now);
+      st = s; me = null; hist = []; tab = "io"; save(); render(); toast("Partita creata: ora entrate col vostro nome");
+    } catch (e) { toast(e.message); }
+  } else if (ev.target.id === "login") {
+    const p = E.findPlayerByName(st, String(f.get("name") || ""));
+    if (!p) { toast("Nessun giocatore con questo nome"); return; }
+    me = p.id; tab = "io"; hist = []; sel = {}; save(); render(); window.scrollTo(0, 0);
+  } else if (ev.target.id === "newm") {
+    const close = f.get("close");
+    const kind = newKind === "who" ? "choice" : newKind;
+    const ok = act({
+      type: "createMarket", by: me, marketId: E.newId("m_"), title: String(f.get("title")), kind,
+      options: newKind === "who" ? f.getAll("who").map(String) : newKind === "choice" ? String(f.get("options") || "").split("\n") : undefined,
+      line: newKind === "overunder" ? +f.get("line") : undefined,
+      closesInMinutes: close ? +close : undefined,
+    });
+    if (ok) { draft.title = ""; draft.options = ""; render(); const t = document.querySelector("[name=title]"); if (t) t.focus(); toast("Mercato aggiunto"); }
+  }
+});
+
+setInterval(() => {
+  if (!st) return;
+  const n = E.syncClock(st, Date.now());
+  const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (n !== st) { st = n; save(); if (!typing) render(); }
+  else if (!typing && tab === "mercati" && st.markets.some((m) => m.status === "open" && m.closesAt)) render();
+}, 15000);
+
+render();
+}
+</script>
+</body>
+</html>
