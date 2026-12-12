@@ -248,3 +248,8 @@ button:active:not(:disabled){transform:scale(calc(1 - .03 * var(--move)))}
 .card:has(.collapse) .meta{padding-right:36px}
 .confirm{display:grid;gap:8px;margin:-4px 0 12px;padding:12px;border-radius:12px;background:var(--soft);font-size:15px;animation:rise 200ms var(--ease)}
 .live{color:light-dark(#b3261e,#ff8a80)}
+/* Cinque fiche in fila su un telefono da 390px */
+.stakes{gap:8px;flex-wrap:nowrap;justify-content:space-between}
+.stakes button{width:54px;min-width:54px;height:54px;min-height:54px;font-size:14px}
+.stakes button:disabled{opacity:.3;box-shadow:none;cursor:default}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}

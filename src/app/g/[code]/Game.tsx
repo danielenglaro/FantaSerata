@@ -69,6 +69,9 @@ export default function Game({ code }: { code: string }) {
   const [filter, setFilter] = useState<Filter>("todo");
   const filterInit = useRef(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Mercati su cui ho appena puntato: restano qui, aperti, finché non cambio filtro o scheda
+  const [stay, setStay] = useState<Record<string, boolean>>({});
+  useEffect(() => setStay({}), [filter, tab]);
   const [countAsk, setCountAsk] = useState<string | null>(null);
   const [sel, setSel] = useState<Record<string, { o: string; s: string }>>({});
   const [newKind, setNewKind] = useState<NewKind>("yesno");
@@ -296,18 +299,24 @@ export default function Game({ code }: { code: string }) {
     }
 
     const stakeN = s ? Math.floor(+s.s) : 0;
+    // Fiche puntabili: 25…300, non oltre quello che resta su questo mercato né le fiches disponibili
+    const myStake = myBets.reduce((t, b) => t + b.stake, 0);
+    const room = Math.max(0, Math.min(v.config.maxStakePerMarket - myStake, cur.balance));
+    const chips = [25, 50, 100, 200, 300].filter((c) => c <= v.config.maxStakePerMarket);
+    if (room > 0 && room < 25) chips.unshift(room);
+    const defaultStake = room >= 50 ? 50 : chips.filter((c) => c <= room).pop() ?? 0;
     const pick = (o: string) =>
       setSel((x) => {
         const y = { ...x };
         if (y[m.id]?.o === o) delete y[m.id];
-        else y[m.id] = { o, s: y[m.id]?.s || "50" };
+        else y[m.id] = { o, s: y[m.id]?.s || String(defaultStake) };
         return y;
       });
     const setStake = (val: string) => setSel((x) => ({ ...x, [m.id]: { ...x[m.id], s: val } }));
 
     // Scheda compatta: mercati già puntati o già decisi (tocca per aprire)
     const needsMe = !!m.proposal && !m.proposal.approvals.includes(me);
-    const compact = !expanded[m.id] && !needsMe && !ed && (final || myBets.length > 0);
+    const compact = !expanded[m.id] && !stay[m.id] && !needsMe && !ed && (final || myBets.length > 0);
     const toggle = () => setExpanded((x) => ({ ...x, [m.id]: !x[m.id] }));
     if (compact) {
       const staked = myBets.reduce((t, b) => t + b.stake, 0);
@@ -414,16 +423,21 @@ export default function Game({ code }: { code: string }) {
         </div>
         {open && s && (
           <div className="bet">
-            <div className="stakes">
-              {[25, 50, 100, 200].map((val) => (
-                <button type="button" key={val} className={s.s === String(val) ? "on" : ""} aria-pressed={s.s === String(val)} onClick={() => setStake(String(val))}>{val}</button>
-              ))}
-            </div>
-            <input type="number" inputMode="numeric" min={1} value={s.s} onChange={(e) => setStake(e.target.value)} aria-label="Fiches da puntare" />
+            {room > 0 ? (
+              <div className="stakes" role="group" aria-label="Quante fiches">
+                {chips.map((val) => (
+                  <button type="button" key={val} disabled={val > room} className={s.s === String(val) ? "on" : ""} aria-pressed={s.s === String(val)} onClick={() => setStake(String(val))}>{val}</button>
+                ))}
+              </div>
+            ) : (
+              <p className="note">{cur.balance <= 0 ? "Non hai più fiches." : `Hai già puntato il massimo (${v.config.maxStakePerMarket}) su questo mercato.`}</p>
+            )}
             <button
               className="go"
+              disabled={!stakeN || stakeN > room}
               onClick={async () => {
                 const ok = await act({ type: "placeBet", marketId: m.id, outcomeId: s.o, stake: stakeN }, "Puntata fatta");
+                if (ok) setStay((x) => ({ ...x, [m.id]: true }));
                 if (ok) setSel((x) => { const y = { ...x }; delete y[m.id]; return y; });
               }}
             >
@@ -527,7 +541,7 @@ export default function Game({ code }: { code: string }) {
   function marketsView() {
     const base = v.markets;
     const count = (f: Filter) => base.filter((m) => inFilter(v, m, f)).length;
-    const list = base.filter((m) => inFilter(v, m, filter));
+    const list = base.filter((m) => inFilter(v, m, filter) || (stay[m.id] && m.status === "open"));
     // Ordine: i live e quelli che chiudono prima in cima, poi quelli che aspettano un esito; i decisi dal più recente
     const rank = (m: MarketView) =>
       m.status === "open" ? 0 : m.status === "locked" ? (m.proposal ? 1 : 2) : 3;
