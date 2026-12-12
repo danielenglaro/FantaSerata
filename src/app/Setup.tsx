@@ -29,7 +29,7 @@ export default function Setup() {
         guests: String(f.get("guests") || "").split("\n"),
         loadPack: !!f.get("pack"),
         config: {
-          startingBalance: +String(f.get("start") || 1000),
+          startingBalance: +String(f.get("start") || 3000),
           maxStakePerMarket: +String(f.get("max") || 300),
           houseSeedPerOutcome: Math.max(0, +String(f.get("seed") || 0)),
           hiddenBets: !!f.get("hidden"),
@@ -104,7 +104,7 @@ export default function Setup() {
             <details>
               <summary>Regole avanzate</summary>
               <div className="two">
-                <label>Fiches iniziali<input name="start" type="number" inputMode="numeric" defaultValue={1000} min={100} /></label>
+                <label>Fiches iniziali<input name="start" type="number" inputMode="numeric" defaultValue={3000} min={100} /></label>
                 <label>Massimo per mercato<input name="max" type="number" inputMode="numeric" defaultValue={300} min={10} /></label>
                 <label>Fiches del banco per esito<input name="seed" type="number" inputMode="numeric" defaultValue={50} min={0} /></label>
               </div>

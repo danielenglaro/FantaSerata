@@ -45,6 +45,8 @@ export default function Game({ code }: { code: string }) {
   const [newKind, setNewKind] = useState<NewKind>("yesno");
   const [draft, setDraft] = useState({ title: "", options: "", line: "1.5", close: "" });
   const [whoKey, setWhoKey] = useState(0);
+  const [raiseVal, setRaiseVal] = useState("");
+  const [raiseAsk, setRaiseAsk] = useState(false);
   const [editing, setEditing] = useState<{ id: string; title: string; options: string; line: string } | null>(null);
   const [, tick] = useState(0);
 
@@ -494,6 +496,7 @@ export default function Game({ code }: { code: string }) {
             </div>
           ))}
         </div>
+        {raiseBox()}
         <section className="rules">
           <h2>Come funziona</h2>
           <ul>
@@ -507,6 +510,43 @@ export default function Game({ code }: { code: string }) {
           </ul>
         </section>
       </>
+    );
+  }
+
+  // ───────── Ricarica fiches ─────────
+  function raiseBox() {
+    const cur = v.config.startingBalance;
+    const live = v.markets.filter((m) => m.status !== "void").length;
+    const tip = Math.max(cur + 500, Math.ceil((live * 75) / 500) * 500);
+    const val = raiseVal || String(tip);
+    const n = Math.floor(+val);
+    const diff = n - cur;
+    return (
+      <section className="rules">
+        <h2>Fiches</h2>
+        <p className="note">
+          Fiches iniziali: <b>{cur}</b> a testa · {live} mercati. Consiglio: circa 75 fiches per mercato → {tip}.
+          Alzandole, tutti ricevono la differenza: mercati e puntate restano come sono.
+        </p>
+        <div className="codein">
+          <input type="number" inputMode="numeric" value={val} onChange={(e) => { setRaiseVal(e.target.value); setRaiseAsk(false); }} aria-label="Nuove fiches iniziali" />
+          {raiseAsk ? (
+            <button
+              className="go gold"
+              onClick={async () => {
+                if (await act({ type: "raiseStartingBalance", amount: n }, `Fiches portate a ${n}`)) setRaiseVal("");
+                setRaiseAsk(false);
+              }}
+            >
+              Sì, +{diff} a tutti
+            </button>
+          ) : (
+            <button className="go" style={{ width: "auto" }} onClick={() => setRaiseAsk(true)} disabled={!(diff > 0)}>
+              Porta a {n > 0 ? n : "…"}
+            </button>
+          )}
+        </div>
+      </section>
     );
   }
 

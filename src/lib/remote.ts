@@ -6,17 +6,20 @@
 import { Action, GameError, GameState, applyAction, newId } from "./engine";
 import { addSerataPack, openLive } from "./serata-pack";
 import { EditMarket, editMarket } from "./edit";
+import { RaiseStartingBalance, raiseStartingBalance } from "./chips";
 
 export type RemoteAction =
   | Action
   | { type: "loadPack" }
   | { type: "openLive"; index: number }
-  | EditMarket;
+  | EditMarket
+  | RaiseStartingBalance;
 
 const BY_PLAYER_ID = new Set(["placeBet", "cancelBet"]);
 const BY = new Set([
   "createMarket",
   "editMarket",
+  "raiseStartingBalance",
   "deleteMarket",
   "lockMarket",
   "bumpCounter",
@@ -54,6 +57,7 @@ export function applyRemoteAction(state: GameState, action: RemoteAction, me: st
       throw e instanceof GameError ? e : new GameError((e as Error).message);
     }
   }
+  if (action.type === "raiseStartingBalance") return raiseStartingBalance(state, { ...action, at, by: me });
   if (action.type === "editMarket") return editMarket(state, { ...action, at, by: me });
   return applyAction(state, { ...action, at });
 }

@@ -61,4 +61,10 @@ describe("azioni dal telefono", () => {
     expect(s.markets[0].title).toBe("Ci sarà un brindisi?");
     expect(s.log.at(-1)!.text).toContain("Ele modifica");
   });
+
+  it("ricarica le fiches di tutti a nome di chi è loggato", () => {
+    const s = remote(setup(), { type: "raiseStartingBalance", by: "a", amount: 3000 }, "b");
+    expect(s.players.every((p) => p.balance === 3000)).toBe(true);
+    expect(s.log.at(-1)!.text).toContain("Fra porta");
+  });
 });
