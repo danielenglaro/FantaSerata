@@ -5,7 +5,7 @@
  */
 import { Action, GameError, GameState, applyAction, newId } from "./engine";
 import { addSerataPack, openLive } from "./serata-pack";
-import { EditMarket, assertCanManage, editMarket } from "./edit";
+import { EditMarket, deleteMarket, editMarket } from "./edit";
 import { SetBetsDeadline, applyDeadline, setBetsDeadline } from "./deadline";
 import { RaiseStartingBalance, raiseStartingBalance } from "./chips";
 import { SetHiddenBets, SetNewMarketsClosed, newMarketsClosed, setHiddenBets, setNewMarketsClosed } from "./settings";
@@ -66,7 +66,7 @@ function applyRaw(state: GameState, action: RemoteAction, me: string, at: number
   if ((action.type === "createMarket" || action.type === "loadPack") && newMarketsClosed(state))
     throw new GameError("La creazione di nuovi mercati è chiusa");
   if (action.type === "setBetsDeadline") return setBetsDeadline(state, { ...action, at, by: me });
-  if (action.type === "deleteMarket") assertCanManage(state, action.marketId, me, "cancellare");
+  if (action.type === "deleteMarket") return deleteMarket(state, { ...action, at, by: me });
   if (action.type === "setNewMarketsClosed") return setNewMarketsClosed(state, { ...action, at, by: me });
   if (action.type === "loadPack") return addSerataPack(state, at);
   if (action.type === "openLive") {

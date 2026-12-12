@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Action, GameState, applyAction, createGame } from "./engine";
-import { editMarket } from "./edit";
+import { deleteMarket, editMarket } from "./edit";
 
 const T0 = 1_000_000;
 
@@ -71,5 +71,30 @@ describe("modifica mercato", () => {
     s = applyAction(s, { type: "proposeResult", at: T0 + 2, marketId: "yn", by: "a", result: "yes" });
     s = applyAction(s, { type: "approveResult", at: T0 + 3, marketId: "yn", by: "b" });
     expect(() => edit(s, "a", "yn", { title: "Altro" })).toThrow("Mercato già chiuso");
+  });
+});
+
+describe("cancellazione", () => {
+  const del = (s: GameState, by: string, marketId: string, at = T0 + 5) =>
+    deleteMarket(s, { type: "deleteMarket", at, by, marketId });
+
+  it("si cancella anche a puntate chiuse se nessuno ha puntato (es. dopo il primo +)", () => {
+    let s = applyAction(setup(), { type: "bumpCounter", at: T0 + 1, marketId: "ou", by: "b", delta: 1 });
+    expect(find(s, "ou").status).toBe("locked");
+    expect(() => applyAction(s, { type: "deleteMarket", at: T0 + 2, marketId: "ou", by: "a" })).toThrow(); // il motore no
+    s = del(s, "a", "ou");
+    expect(s.markets.some((m) => m.id === "ou")).toBe(false);
+    expect(s.log.at(-1)!.text).toBe("Daniele cancella: “Quanti brindisi?”");
+  });
+
+  it("anche dopo un orario di chiusura (closesAt passato)", () => {
+    const s = applyAction(setup(), { type: "createMarket", at: T0, by: "c", marketId: "t", title: "Presto?", kind: "yesno", closesInMinutes: 1 });
+    expect(del(s, "c", "t", T0 + 120_000).markets.some((m) => m.id === "t")).toBe(false);
+  });
+
+  it("stesse regole della modifica", () => {
+    expect(() => del(setup(), "c", "yn")).toThrow("Solo chi ha scritto il mercato può cancellarlo");
+    expect(() => del(bet(setup(), "sys", "yes"), "a", "sys")).toThrow("non si può più cancellare");
+    expect(del(setup(), "c", "sys").markets.some((m) => m.id === "sys")).toBe(false);
   });
 });

@@ -10,7 +10,25 @@ import { Balance, CheckIcon, ChipStack, Odds, useFlip } from "../../ui";
 type Summary = { me: null; summary: { code: string; players: number; markets: number } };
 type Resp = GameView | Summary;
 type Tab = "io" | "mercati" | "classifica" | "nuovo" | "diario" | "impostazioni";
-type Filter = "open" | "locked" | "done";
+type Filter = "todo" | "mine" | "decide" | "done" | "all";
+const FILTERS: [Filter, string][] = [
+  ["todo", "Da puntare"],
+  ["mine", "Puntati"],
+  ["decide", "Da decidere"],
+  ["done", "Decisi"],
+  ["all", "Tutti"],
+];
+
+/** In quale filtro sta un mercato, dal punto di vista di chi guarda. */
+function inFilter(v: GameView, m: MarketView, f: Filter): boolean {
+  const final = m.status === "resolved" || m.status === "void";
+  const iBet = v.bets.some((b) => b.marketId === m.id && b.playerId === v.me);
+  if (f === "todo") return m.status === "open" && !iBet;
+  if (f === "mine") return iBet && !final;
+  if (f === "decide") return m.status === "locked";
+  if (f === "done") return final;
+  return true;
+}
 type NewKind = "yesno" | "who" | "choice" | "overunder";
 
 const TABS: [Tab, string][] = [
@@ -48,8 +66,10 @@ export default function Game({ code }: { code: string }) {
   const [data, setData] = useState<Resp | null>(null);
   const [notFound, setNotFound] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("io");
-  const [filter, setFilter] = useState<Filter>("open");
-  const [tagF, setTagF] = useState("");
+  const [filter, setFilter] = useState<Filter>("todo");
+  const filterInit = useRef(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [countAsk, setCountAsk] = useState<string | null>(null);
   const [sel, setSel] = useState<Record<string, { o: string; s: string }>>({});
   const [newKind, setNewKind] = useState<NewKind>("yesno");
   const [draft, setDraft] = useState({ title: "", options: "", line: "1.5", close: "" });
@@ -106,6 +126,15 @@ export default function Game({ code }: { code: string }) {
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [code, refresh]);
+
+  // Filtro iniziale: da puntare, oppure (dopo la chiusura) da decidere
+  useEffect(() => {
+    if (filterInit.current || !data || data.me === null) return;
+    filterInit.current = true;
+    const v0 = data as GameView;
+    const first = (["todo", "decide"] as Filter[]).find((f) => v0.markets.some((m) => inFilter(v0, m, f)));
+    setFilter(first ?? "all");
+  }, [data]);
 
   // Conto alla rovescia dei mercati a tempo anche se il polling è fermo
   useEffect(() => {
@@ -215,8 +244,7 @@ export default function Game({ code }: { code: string }) {
             const ok = await act({ type: "loadPack" });
             if (ok) {
               setTab("mercati");
-              setFilter("open");
-              setTagF("");
+              setFilter("todo");
               window.scrollTo(0, 0);
               toast(`Caricati ${missing} mercati`);
             }
@@ -246,7 +274,7 @@ export default function Game({ code }: { code: string }) {
     const noBets = myBets.length === 0 && !m.othersHaveBet;
     // Modifica e cancellazione: solo senza puntate, e solo chi l'ha scritto (quelli pronti dell'app: chiunque)
     const canEdit = !final && noBets && (m.createdBy === "system" || m.createdBy === me);
-    const canDel = open && canEdit;
+    const canDel = canEdit;
     const othersMarket = !final && noBets && m.createdBy !== "system" && m.createdBy !== me;
     const ed = editing?.id === m.id ? editing : null;
     const startEdit = () =>
@@ -277,11 +305,44 @@ export default function Game({ code }: { code: string }) {
       });
     const setStake = (val: string) => setSel((x) => ({ ...x, [m.id]: { ...x[m.id], s: val } }));
 
+    // Scheda compatta: mercati già puntati o già decisi (tocca per aprire)
+    const needsMe = !!m.proposal && !m.proposal.approvals.includes(me);
+    const compact = !expanded[m.id] && !needsMe && !ed && (final || myBets.length > 0);
+    const toggle = () => setExpanded((x) => ({ ...x, [m.id]: !x[m.id] }));
+    if (compact) {
+      const staked = myBets.reduce((t, b) => t + b.stake, 0);
+      const pot = v.area.openBets.filter((b) => b.market.id === m.id).reduce((t, b) => t + b.potential, 0);
+      const net = (m.payouts?.[me] ?? 0) - staked;
+      const mineTxt = Object.entries(mineByO).map(([o, st]) => `${st} su “${olabel(m, o)}”`).join(" · ");
+      return (
+        <article className="card mini" data-card={m.id} key={m.id}>
+          <button className="mini-btn" onClick={toggle} aria-expanded="false">
+            <span className="mini-main">
+              <b>{m.title}</b>
+              <span className="note">
+                {final ? (
+                  <>Esito: {olabel(m, m.result)}{staked > 0 && <> · <span className={net >= 0 ? "ok" : "no"}>{net >= 0 ? "+" : "−"}{Math.abs(net)}</span></>}</>
+                ) : (
+                  <>Tu: {mineTxt}{m.proposal ? " · esito proposto" : open ? "" : " · puntate chiuse"}</>
+                )}
+              </span>
+            </span>
+            {!final && <span className="pot"><span className="note">se vince</span> {pot}</span>}
+            <svg className="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </article>
+      );
+    }
     return (
       <article className="card" data-card={m.id} key={m.id}>
+        {expanded[m.id] && (
+          <button className="collapse" onClick={toggle} aria-expanded="true" aria-label="Riduci">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6" /></svg>
+          </button>
+        )}
         <div className="meta">
           <span>
-            {m.tag && <><b>{m.tag}</b> · </>}
+            {m.tag === "Live" && <><b className="live">Live</b> · </>}
             {KIND[m.kind]}
             {m.createdBy !== "system" && ` · di ${pname(m.createdBy)}`}
           </span>
@@ -317,8 +378,23 @@ export default function Game({ code }: { code: string }) {
           <div className="counter">
             <button disabled={final} aria-label="meno uno" onClick={() => act({ type: "bumpCounter", marketId: m.id, delta: -1 })}>−</button>
             <strong>{m.counter}</strong>
-            <button disabled={final} aria-label="più uno" onClick={() => act({ type: "bumpCounter", marketId: m.id, delta: 1 })}>+</button>
+            <button
+              disabled={final}
+              aria-label="più uno"
+              onClick={() => (open ? setCountAsk(m.id) : act({ type: "bumpCounter", marketId: m.id, delta: 1 }))}
+            >
+              +
+            </button>
             <span className="note">linea {m.line}{open ? " · il primo + chiude le puntate" : ""}</span>
+          </div>
+        )}
+        {countAsk === m.id && open && (
+          <div className="confirm">
+            <span>Inizia a contare? Le puntate su questo mercato si chiudono.</span>
+            <div className="btns">
+              <button className="go" style={{ width: "auto" }} onClick={async () => { setCountAsk(null); await act({ type: "bumpCounter", marketId: m.id, delta: 1 }, "Conteggio iniziato"); }}>Sì, +1</button>
+              <button onClick={() => setCountAsk(null)}>No</button>
+            </div>
           </div>
         )}
         <div className="odds">
@@ -449,44 +525,47 @@ export default function Game({ code }: { code: string }) {
 
   // ───────── Mercati ─────────
   function marketsView() {
-    const tags = [...new Set(v.markets.map((m) => m.tag).filter(Boolean))] as string[];
-    if (v.markets.some((m) => m.createdBy !== "system")) tags.push("Vostri");
-    const byTag = (m: Market) => !tagF || (tagF === "Vostri" ? m.createdBy !== "system" : m.tag === tagF);
-    const groups: Record<Filter, MarketView[]> = { open: [], locked: [], done: [] };
-    v.markets.filter(byTag).forEach((m) => (m.status === "open" ? groups.open : m.status === "locked" ? groups.locked : groups.done).push(m));
-    groups.open.sort((a, b) => (a.closesAt || Infinity) - (b.closesAt || Infinity)); // i live in cima
-    groups.locked.sort((a, b) => (b.proposal ? 1 : 0) - (a.proposal ? 1 : 0));
-    groups.done.reverse();
-    const labels: Record<Filter, string> = { open: "Aperti", locked: "Da decidere", done: "Chiusi" };
-    const list = groups[filter];
+    const base = v.markets;
+    const count = (f: Filter) => base.filter((m) => inFilter(v, m, f)).length;
+    const list = base.filter((m) => inFilter(v, m, filter));
+    // Ordine: i live e quelli che chiudono prima in cima, poi quelli che aspettano un esito; i decisi dal più recente
+    const rank = (m: MarketView) =>
+      m.status === "open" ? 0 : m.status === "locked" ? (m.proposal ? 1 : 2) : 3;
+    list.sort((a, b) => rank(a) - rank(b) || (a.closesAt || Infinity) - (b.closesAt || Infinity));
+    if (filter === "done") list.reverse();
+    const empty: Record<Filter, string> = {
+      todo: v.markets.some((m) => m.status === "open") ? "Hai puntato su tutti i mercati aperti." : "Le puntate sono chiuse.",
+      mine: "Non hai ancora puntato su nessun mercato.",
+      decide: "Nessun mercato aspetta un esito.",
+      done: "Nessun mercato è ancora stato deciso.",
+      all: "Nessun mercato ancora. Scrivete voi cosa potrebbe succedere.",
+    };
     return (
       <>
         {packBox()}
-        {tags.length > 1 && (
-          <div className="seg tagrow">
-            {["", ...tags].map((t) => (
-              <button key={t || "_all"} className={tagF === t ? "on" : ""} onClick={() => setTagF(t)}>{t || "Tutti"}</button>
-            ))}
-          </div>
-        )}
         <div className="seg">
-          {(Object.keys(groups) as Filter[]).map((k) => (
-            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{labels[k]} {groups[k].length}</button>
+          {FILTERS.filter(([k]) => k === "all" || k === filter || count(k) > 0).map(([k, l]) => (
+            <button key={k} className={filter === k ? "on" : ""} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+              {l} <span className="cnt">{count(k)}</span>
+            </button>
           ))}
         </div>
         {list.length ? (
           list.map(marketCard)
-        ) : filter === "open" ? (
-          <div className="empty">
-            <p>Nessun mercato ancora. Scrivete voi cosa potrebbe succedere.</p>
-            <button className="go" style={{ width: "auto" }} onClick={() => goTab("nuovo")}>Scrivi il primo mercato</button>
-          </div>
         ) : (
-          <p className="empty">Niente qui per ora.</p>
+          <div className="empty">
+            <p>{empty[filter]}</p>
+            {filter === "all" ? (
+              <button className="go" style={{ width: "auto" }} onClick={() => goTab("nuovo")}>Scrivi il primo mercato</button>
+            ) : filter !== "mine" && count("mine") > 0 ? (
+              <button onClick={() => setFilter("mine")}>Vedi i mercati su cui hai puntato</button>
+            ) : null}
+          </div>
         )}
       </>
     );
   }
+
 
   // ───────── Classifica ─────────
   function boardView() {
@@ -749,8 +828,7 @@ export default function Game({ code }: { code: string }) {
               onClick={async () => {
                 if (await act({ type: "openLive", index: i }, "Mercato live aperto")) {
                   setTab("mercati");
-                  setFilter("open");
-                  setTagF("");
+                  setFilter("todo");
                   window.scrollTo(0, 0);
                 }
               }}
@@ -854,8 +932,7 @@ export default function Game({ code }: { code: string }) {
                 className="link"
                 onClick={() => {
                   setTab("mercati");
-                  setFilter("open");
-                  setTagF("");
+                  setFilter("todo");
                   scrollTo.current = m.id;
                 }}
               >

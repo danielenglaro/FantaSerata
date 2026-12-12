@@ -68,3 +68,26 @@ export function editMarket(prev: GameState, a: EditMarket): GameState {
   s.version += 1;
   return s;
 }
+
+export interface DeleteMarket {
+  type: "deleteMarket";
+  at: number;
+  by: PlayerId;
+  marketId: MarketId;
+}
+
+/**
+ * Cancella un mercato senza puntate. Se è ancora aperto passa dal motore;
+ * se le puntate sono già chiuse (orario, primo conteggio di un over/under)
+ * lo toglie qui: senza puntate non c'è niente da rimborsare.
+ */
+export function deleteMarket(prev: GameState, a: DeleteMarket): GameState {
+  const m = assertCanManage(syncClock(prev, a.at), a.marketId, a.by, "cancellare");
+  if (m.status === "open") return applyAction(prev, a);
+  const who = prev.players.find((p) => p.id === a.by) ?? fail("Giocatore sconosciuto");
+  const s: GameState = structuredClone(prev);
+  s.markets = s.markets.filter((x) => x.id !== m.id);
+  s.log.push({ at: a.at, text: `${who.name} cancella: “${m.title}”` });
+  s.version += 1;
+  return s;
+}
