@@ -44,7 +44,7 @@ describe("azioni dal telefono", () => {
 
   it("carica i mercati pronti una volta sola", () => {
     const s1 = remote(setup(), { type: "loadPack" }, "a");
-    expect(s1.markets.length).toBeGreaterThan(50);
+    expect(s1.markets.length).toBeGreaterThan(30);
     expect(remote(s1, { type: "loadPack" }, "b").markets.length).toBe(s1.markets.length);
   });
 
@@ -54,5 +54,11 @@ describe("azioni dal telefono", () => {
     expect(live.createdBy).toBe("c");
     expect(live.closesAt).toBe(T0 + 2 * 60_000);
     expect(() => remote(s, { type: "openLive", index: 99 }, "c")).toThrow(GameError);
+  });
+
+  it("modifica un mercato a nome di chi è loggato", () => {
+    const s = remote(setup(), { type: "editMarket", by: "a", marketId: "m1", title: "Ci sarà un brindisi?" }, "c");
+    expect(s.markets[0].title).toBe("Ci sarà un brindisi?");
+    expect(s.log.at(-1)!.text).toContain("Ele modifica");
   });
 });

@@ -90,7 +90,7 @@ export default function Setup() {
               <span>
                 <b>Carica i mercati pronti</b>
                 <br />
-                <span className="note">Una sessantina, divisi per momento della serata. Quelli che non vi piacciono li cancellate.</span>
+                <span className="note">Una quarantina, divisi per momento della serata. Quelli che non vi piacciono li cancellate.</span>
               </span>
             </label>
             <label className="tog">

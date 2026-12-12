@@ -262,7 +262,7 @@ describe("mercati pronti", () => {
 
   it("crea tutti i mercati senza errori, con tag e Daniela tra le opzioni", () => {
     const s = addSerataPack(base(), T0);
-    expect(s.markets.length).toBeGreaterThanOrEqual(60);
+    expect(s.markets.length).toBe(38); // l'elenco scelto per stasera
     expect(s.markets.every((m) => m.tag)).toBe(true);
     const chi = s.markets.find((m) => m.title.startsWith("Chi fa i complimenti"))!;
     expect(chi.outcomes.map((o) => o.label)).toContain("Daniela");

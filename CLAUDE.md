@@ -24,7 +24,7 @@ Rifiniture solo dopo. Se qualcosa è in dubbio, scegli la soluzione più semplic
   - `findPlayerByName` (login senza password), `privateArea` (la "mia area"),
     `visibleBets` (puntate segrete fino a mercato deciso), `leaderboard`, `oddsOf`,
     `previewPayout`, `suggestedResult`, `syncClock`.
-- `src/lib/serata-pack.ts` — 66 mercati pronti (`addSerataPack`, idempotente) e 6 mercati live
+- `src/lib/serata-pack.ts` — 38 mercati pronti (`addSerataPack`, idempotente) e 6 mercati live
   (`livePack`, `openLive`).
 - `src/lib/engine.test.ts` — 26 test (vitest). `npm test` deve restare verde.
 - `draft/template.html` — **riferimento per la UI**: bozza funzionante su un solo telefono.

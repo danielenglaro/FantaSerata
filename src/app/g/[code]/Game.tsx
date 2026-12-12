@@ -45,6 +45,7 @@ export default function Game({ code }: { code: string }) {
   const [newKind, setNewKind] = useState<NewKind>("yesno");
   const [draft, setDraft] = useState({ title: "", options: "", line: "1.5", close: "" });
   const [whoKey, setWhoKey] = useState(0);
+  const [editing, setEditing] = useState<{ id: string; title: string; options: string; line: string } | null>(null);
   const [, tick] = useState(0);
 
   const seq = useRef(0); // ordine delle richieste
@@ -227,6 +228,25 @@ export default function Game({ code }: { code: string }) {
     const sug = suggestedResult(m);
     const others = v.bets.filter((b) => b.marketId === m.id && b.playerId !== me);
     const canDel = open && myBets.length === 0 && !m.othersHaveBet;
+    const noBets = myBets.length === 0 && !m.othersHaveBet;
+    const ed = editing?.id === m.id ? editing : null;
+    const startEdit = () =>
+      setEditing({ id: m.id, title: m.title, options: m.outcomes.map((o) => o.label).join("\n"), line: String(m.line ?? "") });
+    async function saveEdit(ev: React.FormEvent) {
+      ev.preventDefault();
+      if (!ed) return;
+      const ok = await act(
+        {
+          type: "editMarket",
+          marketId: m.id,
+          title: ed.title,
+          options: m.kind === "choice" && noBets ? ed.options.split("\n") : undefined,
+          line: m.kind === "overunder" && noBets ? +ed.line.replace(",", ".") : undefined,
+        },
+        "Mercato modificato",
+      );
+      if (ok) setEditing(null);
+    }
 
     const stakeN = s ? Math.floor(+s.s) : 0;
     const pick = (o: string) =>
@@ -248,7 +268,33 @@ export default function Game({ code }: { code: string }) {
           </span>
           <span>{status}</span>
         </div>
-        <h3>{m.title}</h3>
+        {ed ? (
+          <form onSubmit={saveEdit} noValidate style={{ marginBottom: 12 }}>
+            <label>
+              Domanda
+              <textarea rows={2} value={ed.title} onChange={(e) => setEditing({ ...ed, title: e.target.value })} />
+            </label>
+            {m.kind === "choice" && noBets && (
+              <label>
+                Opzioni, una per riga (2–10)
+                <textarea rows={Math.min(10, m.outcomes.length + 1)} value={ed.options} onChange={(e) => setEditing({ ...ed, options: e.target.value })} />
+              </label>
+            )}
+            {m.kind === "overunder" && noBets && (
+              <label>
+                Linea (deve finire in ,5)
+                <input type="text" inputMode="decimal" value={ed.line} onChange={(e) => setEditing({ ...ed, line: e.target.value })} />
+              </label>
+            )}
+            {!noBets && m.kind !== "yesno" && <p className="note">Ci sono già puntate: puoi cambiare solo la domanda.</p>}
+            <div className="btns">
+              <button className="go" style={{ width: "auto" }}>Salva</button>
+              <button type="button" onClick={() => setEditing(null)}>Annulla</button>
+            </div>
+          </form>
+        ) : (
+          <h3>{m.title}</h3>
+        )}
         {m.kind === "overunder" && (
           <div className="counter">
             <button disabled={final} aria-label="meno uno" onClick={() => act({ type: "bumpCounter", marketId: m.id, delta: -1 })}>−</button>
@@ -314,11 +360,14 @@ export default function Game({ code }: { code: string }) {
           <div className="mine note">Altri hanno puntato: si scopre chi e cosa a mercato deciso.</div>
         ) : null}
         {resultBox(m, final, open, sug)}
-        {canDel && (
+        {!final && !ed && (
           <div className="btns" style={{ marginTop: 8 }}>
-            <button className="danger" style={{ minHeight: 36, fontSize: 14 }} onClick={() => act({ type: "deleteMarket", marketId: m.id }, "Mercato cancellato")}>
-              Cancella mercato
-            </button>
+            <button style={{ minHeight: 36, fontSize: 14 }} onClick={startEdit}>Modifica</button>
+            {canDel && (
+              <button className="danger" style={{ minHeight: 36, fontSize: 14 }} onClick={() => act({ type: "deleteMarket", marketId: m.id }, "Mercato cancellato")}>
+                Cancella mercato
+              </button>
+            )}
           </div>
         )}
       </article>

@@ -6,7 +6,7 @@ Gioco di scommesse a fiches finte per una cena: si punta su cosa diranno o faran
 
 ```
 src/lib/engine.ts       motore di gioco (logica pura, zero dipendenze)
-src/lib/serata-pack.ts  66 mercati pronti per la cena + 6 mercati live
+src/lib/serata-pack.ts  38 mercati pronti per la cena + 6 mercati live
 src/lib/engine.test.ts  test (vitest)
 CLAUDE.md               istruzioni e piano per la versione Next.js + Vercel
 draft/                  bozza giocabile su un solo telefono (HTML unico)
