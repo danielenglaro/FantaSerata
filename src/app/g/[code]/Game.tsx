@@ -149,6 +149,10 @@ export default function Game({ code }: { code: string }) {
       setExpanded({});
       toast("Puntate chiuse: ora si segna cosa succede");
     }
+    if (wasEvening.current === true && !evening) {
+      setFilter("todo");
+      toast("Puntate riaperte: chi non ha puntato può farlo ora");
+    }
     wasEvening.current = evening;
   }, [evening, hasView]);
 
@@ -683,7 +687,34 @@ export default function Game({ code }: { code: string }) {
       <>
         <h3 style={{ margin: "16px 0 6px" }}>Chiusura delle puntate</h3>
         {passed ? (
-          <p className="note">Puntate chiuse dalle {hhmm(d!)}. I mercati live si possono ancora aprire e puntare.</p>
+          <>
+            <p className="note">
+              Puntate chiuse dalle <b>{hhmm(d!)}</b>. Qualcuno si è scordato di puntare? Riaprile per un po&apos;: si riaprono solo
+              i mercati dove non è ancora successo niente (nessun esito proposto, contatore a zero). Poi le richiudi da qui.
+            </p>
+            <div className="btns" style={{ marginBottom: 8 }}>
+              {[10, 20, 30].map((min) => (
+                <button key={min} onClick={() => act({ type: "setBetsDeadline", closeAt: now + min * 60_000 }, `Puntate riaperte per ${min} minuti`)}>
+                  Riapri {min} min
+                </button>
+              ))}
+            </div>
+            <div className="codein">
+              <input type="time" value={deadlineVal} onChange={(e) => setDeadlineVal(e.target.value)} aria-label="Riapri fino alle" />
+              <button
+                className="go"
+                style={{ width: "auto" }}
+                disabled={!deadlineVal}
+                onClick={async () => {
+                  const ms = toMs(deadlineVal);
+                  if (ms === null) return toast("Scegli un orario");
+                  if (await act({ type: "setBetsDeadline", closeAt: ms }, `Puntate riaperte fino alle ${hhmm(ms)}`)) setDeadlineVal("");
+                }}
+              >
+                Riapri fino a
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <p className="note">

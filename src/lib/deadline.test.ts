@@ -60,7 +60,36 @@ describe("orario di chiusura delle puntate", () => {
     s = remote(s, { type: "setBetsDeadline", closeAt: T0 + 3 * MIN + 2000 }, "a", T0 + 3 * MIN); // telefono 2 s avanti
     expect(s.log.at(-1)!.text).toBe("Daniele chiude tutte le puntate");
     expect(() => bet(s, "c", T0 + 3 * MIN)).toThrow("Scommesse chiuse");
-    expect(() => remote(s, { type: "setBetsDeadline", closeAt: T0 + 99 * MIN }, "a", T0 + 4 * MIN)).toThrow("già chiuse");
+    expect(() => remote(s, { type: "setBetsDeadline", closeAt: T0 + 4 * MIN }, "a", T0 + 4 * MIN)).toThrow("già chiuse");
+  });
+
+  it("Daniele riapre le puntate per chi si è scordato, poi le richiude", () => {
+    let s = remote(setup(), { type: "createMarket", title: "Quanti brindisi", kind: "overunder", line: 2.5 }, "b", T0);
+    const ou = s.markets.at(-1)!.id;
+    s = bet(s, "a", T0 + MIN);
+    s = remote(s, { type: "setBetsDeadline", closeAt: T0 + 10 * MIN }, "a", T0);
+    // A serata iniziata: un esito proposto su m1, un conteggio sull'over/under
+    s = remote(s, { type: "proposeResult", marketId: "m1", result: "yes" }, "c", T0 + 11 * MIN);
+    s = remote(s, { type: "bumpCounter", marketId: ou, delta: 1 }, "c", T0 + 11 * MIN);
+    s = remote(s, { type: "openLive", index: 1 }, "c", T0 + 11 * MIN);
+    const live = s.markets.at(-1)!.id;
+    expect(() => bet(s, "b", T0 + 12 * MIN, "m2")).toThrow("Scommesse chiuse");
+    expect(() => remote(s, { type: "setBetsDeadline", closeAt: T0 + 30 * MIN }, "b", T0 + 12 * MIN)).toThrow("Solo l'organizzatore");
+
+    s = remote(s, { type: "setBetsDeadline", closeAt: T0 + 30 * MIN }, "a", T0 + 12 * MIN);
+    expect(betsCloseAt(s)).toBe(T0 + 30 * MIN);
+    expect(s.log.at(-1)!.text).toMatch(/^Daniele riapre le puntate \(1 mercato\) fino alle \d\d:\d\d$/);
+    expect(m(s, "m2").status).toBe("open"); // quello dove non è successo niente
+    expect(m(s, "m1").status).toBe("locked"); // esito già proposto
+    expect(m(s, ou).status).toBe("locked"); // si sta già contando
+    expect(m(s, live).closesAt).toBe(T0 + 13 * MIN); // il live tiene il suo timer
+    s = bet(s, "b", T0 + 13 * MIN, "m2");
+    expect(s.bets.some((b) => b.playerId === "b")).toBe(true);
+
+    // Richiude adesso: Fra ha puntato, ora si torna a segnare
+    s = remote(s, { type: "setBetsDeadline", closeAt: T0 + 14 * MIN }, "a", T0 + 14 * MIN);
+    expect(() => bet(s, "c", T0 + 14 * MIN, "m2")).toThrow("Scommesse chiuse");
+    expect(remote(s, { type: "proposeResult", marketId: "m2", result: "no" }, "c", T0 + 15 * MIN).markets.find((x) => x.id === "m2")!.proposal).toBeDefined();
   });
 
   it("niente più chiusura manuale del singolo mercato", () => {
