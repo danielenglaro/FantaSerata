@@ -80,6 +80,9 @@ export default function Game({ code }: { code: string }) {
   // Mercati su cui ho appena puntato: restano qui, aperti, finché non cambio filtro o scheda
   const [stay, setStay] = useState<Record<string, boolean>>({});
   useEffect(() => setStay({}), [filter, tab]);
+  // Mercati già mostrati in questa lista: restano al loro posto anche se cambiano stato
+  // (esito segnato, deciso da un altro…), così la pagina non salta. Si azzera cambiando filtro o scheda.
+  const shown = useRef<{ key: string; pos: Map<string, number> }>({ key: "", pos: new Map() });
   const [sel, setSel] = useState<Record<string, { o: string; s: string }>>({});
   const [newKind, setNewKind] = useState<NewKind>("yesno");
   const [draft, setDraft] = useState({ title: "", options: "", line: "1.5", close: "" });
@@ -575,12 +578,23 @@ export default function Game({ code }: { code: string }) {
     const base = v.markets;
     const filters = evening ? FILTERS_EVENING : FILTERS;
     const count = (f: Filter) => base.filter((m) => inFilter(v, m, f, evening)).length;
-    const list = base.filter((m) => inFilter(v, m, filter, evening) || (stay[m.id] && m.status === "open"));
-    // Ordine: i live e quelli che chiudono prima in cima, poi quelli da confermare, poi da segnare; i decisi dal più recente
-    const rank = (m: MarketView) =>
-      m.status === "open" ? 0 : m.status === "locked" ? (m.proposal ? 1 : 2) : 3;
-    list.sort((a, b) => rank(a) - rank(b) || (a.closesAt || Infinity) - (b.closesAt || Infinity));
-    if (filter === "done") list.reverse();
+    const key = `${tab}:${filter}:${evening}`;
+    if (shown.current.key !== key) shown.current = { key, pos: new Map() };
+    const pos = shown.current.pos;
+    const list = base.filter((m) => inFilter(v, m, filter, evening) || pos.has(m.id) || (stay[m.id] && m.status === "open"));
+    // Ordine alla prima comparsa: aperti (prima quelli che chiudono prima), poi chiusi, poi decisi (i più recenti in cima).
+    // Poi ogni scheda resta dov'è: segnare un esito o una conferma non la sposta e la pagina non salta.
+    const rank = (m: MarketView) => (m.status === "open" ? 0 : m.status === "locked" ? 1 : 2);
+    const idx = new Map(base.map((m, i) => [m.id, i]));
+    list
+      .filter((m) => !pos.has(m.id))
+      .sort((a, b) =>
+        filter === "done"
+          ? idx.get(b.id)! - idx.get(a.id)!
+          : rank(a) - rank(b) || (a.status === "open" ? (a.closesAt || Infinity) - (b.closesAt || Infinity) : 0),
+      )
+      .forEach((m) => pos.set(m.id, pos.size));
+    list.sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
     const empty: Record<Filter, string> = {
       todo: evening
         ? "Nessun live aperto: li apri dalla scheda Live quando a tavola parte la situazione giusta."
